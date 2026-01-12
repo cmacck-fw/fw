@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Physics Learning Hub: Force and Motion (II)</title>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f0f9ff; }
+        .card-flip { perspective: 1000px; }
+        .card-inner { position: relative; width: 100%; height: 100%; transition: transform 0.6s; transform-style: preserve-3d; }
+        .card-front, .card-back { position: absolute; width: 100%; height: 100%; backface-visibility: hidden; display: flex; align-items: center; justify-content: center; border-radius: 0.5rem; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); }
+        .card-back { transform: rotateY(180deg); background-color: #dbeafe; }
+        .flipped { transform: rotateY(180deg); }
+        .fade-in { animation: fadeIn 0.5s; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // --- Data ---
+
+        const objectives = {
+            week1: [
+                "Identify 'System of Objects' and Internal vs. External forces.",
+                "Solve problems with connected objects (trains, pulleys) by treating them as one unit.",
+                "Resolve a force vector into horizontal and vertical components (Fx, Fy).",
+                "Add forces using the Tip-to-Tail method (Vector Diagrams).",
+                "Calculate the Resultant Force of multiple forces acting at angles."
+            ],
+            week2: [
+                "Analyze motion on an Inclined Plane.",
+                "Resolve Weight into parallel (mg sinθ) and perpendicular (mg cosθ) components.",
+                "Solve problems involving friction on slopes.",
+                "Apply Newton's Second Law to 2D situations (Forces in a plane).",
+                "Understanding the 'Friction-Compensated Runway'."
+            ]
+        };
+
+        const flashcardsData = [
+            { front: "System of Objects", back: "Treating multiple connected objects as ONE single object to find acceleration. Internal forces (tension) cancel out." },
+            { front: "Internal Force", back: "Forces acting BETWEEN objects within a system (e.g., tension in the coupling between train cars). They sum to zero for the whole system." },
+            { front: "Resolution of Forces", back: "Splitting a single force into two perpendicular components (usually x and y)." },
+            { front: "Horizontal Component (Fx)", back: "F cos θ (if θ is angle with horizontal)." },
+            { front: "Vertical Component (Fy)", back: "F sin θ (if θ is angle with horizontal)." },
+            { front: "Inclined Plane: Parallel Comp.", back: "mg sin θ (The force pulling it DOWN the slope)." },
+            { front: "Inclined Plane: Perpendicular Comp.", back: "mg cos θ (The force pressing INTO the slope)." },
+            { front: "Resultant Force", back: "The single vector sum of all forces acting on an object." },
+            { front: "Equilibrium", back: "When the net force (Resultant) is zero. Object is at rest or constant velocity." },
+            { front: "Tip-to-Tail Method", back: "A graphical way to add vectors. Place the tail of the 2nd vector at the tip of the 1st." }
+        ];
+
+        const quizQuestions = {
+            basic: [
+                { q: "If two boxes (2kg and 3kg) move together, what is the mass of the 'system'?", options: ["2 kg", "3 kg", "5 kg", "6 kg"], a: 2, hint: "Just add them up." },
+                { q: "What is the horizontal component of a 10N force at 60° to the horizontal?", options: ["5 N", "8.66 N", "10 N", "0 N"], a: 0, hint: "10 cos 60°." },
+                { q: "On a slope, which component of weight pulls the object down?", options: ["mg", "mg cos θ", "mg sin θ", "mg tan θ"], a: 2, hint: "Sin for Sliding." },
+                { q: "When analysing a whole train as one system, is the tension between carriages an external force?", options: ["Yes", "No"], a: 1, hint: "It's inside the system." },
+                { q: "The normal force on a slope is equal to...", options: ["mg", "mg sin θ", "mg cos θ", "Zero"], a: 2, hint: "It balances the perpendicular component of weight." },
+                { q: "If a net force is zero, the acceleration is...", options: ["Positive", "Negative", "Zero", "9.81"], a: 2, hint: "Newton's 1st Law." },
+                { q: "To add vectors A and B, you place the tail of B at the...", options: ["Tail of A", "Tip of A", "Middle of A", "Origin"], a: 1, hint: "Tip-to-Tail." },
+                { q: "If you pull a box at an angle, does the vertical component help lift it?", options: ["Yes", "No"], a: 0, hint: "It reduces the normal force." },
+                { q: "Friction on a slope usually acts...", options: ["Down the slope", "Up the slope", "Perpendicular to slope", "Vertically up"], a: 1, hint: "Opposing the sliding motion." },
+                { q: "What is sin 30°?", options: ["0.5", "0.866", "1", "0"], a: 0, hint: "Common trig value." }
+            ],
+            intermediate: [
+                { q: "Two blocks (3kg, 2kg) connected by string are pulled by 10N on smooth floor. Accel?", options: ["1 m/s²", "2 m/s²", "5 m/s²", "0.5 m/s²"], a: 1, hint: "a = F_total / m_total = 10 / 5." },
+                { q: "In the Q1 scenario, what is the tension in the string?", options: ["10 N", "6 N", "4 N", "2 N"], a: 2, hint: "Tension pulls the back block (2kg). T = ma = 2 * 2." },
+                { q: "A block sits on a 30° smooth slope. What is its acceleration? (g=10)", options: ["10 m/s²", "8.7 m/s²", "5 m/s²", "0 m/s²"], a: 2, hint: "a = g sin θ = 10 * 0.5." },
+                { q: "A 10N force acts North, a 10N force acts East. Resultant?", options: ["20 N", "10 N", "14.1 N", "0 N"], a: 2, hint: "Pythagoras: √(10² + 10²)." },
+                { q: "Direction of the resultant in Q4?", options: ["North", "East", "North-East (45°)", "South-East"], a: 2, hint: "Exactly in the middle." },
+                { q: "A block is pulled at constant velocity. Applied force is 20N at 30°. Friction?", options: ["20 N", "17.3 N", "10 N", "0 N"], a: 1, hint: "Friction balances horizontal component: 20 cos 30°." },
+                { q: "On a friction-compensated runway, the component of weight down the slope balances...", options: ["Normal force", "Friction", "Tension", "Gravity"], a: 1, hint: "That's why it behaves like a smooth surface." },
+                { q: "Three forces are in equilibrium. They form a...", options: ["Straight line", "Closed triangle", "Circle", "Square"], a: 1, hint: "Tip-to-tail brings you back to start." },
+                { q: "Object mass m hangs from a lift ceiling. Lift accel up at a. Tension?", options: ["mg", "m(g+a)", "m(g-a)", "ma"], a: 1, hint: "T - mg = ma => T = mg + ma." },
+                { q: "If you double the angle of a slope (0 to 90), the normal force...", options: ["Increases", "Decreases", "Stays same", "Becomes zero"], a: 1, hint: "Cos θ decreases as θ increases." }
+            ],
+            advanced: [
+                { q: "Block A (on table) connected to hanging Block B. If friction exists on A, what opposes motion?", options: ["Only Friction", "Only Weight of B", "Friction + Weight of A", "Friction"], a: 3, hint: "Weight of B drives it. Friction on A opposes it." },
+                { q: "Resultant of 3N, 4N, and 5N forces can be zero?", options: ["Yes", "No", "Only if aligned", "Impossible"], a: 0, hint: "3-4-5 is a right triangle. They can form a closed loop." },
+                { q: "A 5kg block on 30° slope. Friction is 10N. Accel? (g=10)", options: ["5 m/s²", "3 m/s²", "15 m/s²", "1 m/s²"], a: 1, hint: "Down force = mg sin 30 = 25N. Net = 25 - 10 = 15N. a = 15/5." },
+                { q: "Force F pushes a block horizontally against a vertical wall. Friction depends on...", options: ["Weight", "F", "Both", "None"], a: 1, hint: "Friction = µR. Here, Normal Force R comes from the push F." },
+                { q: "A projectile's horizontal velocity component...", options: ["Increases", "Decreases", "Stays constant", "Zero"], a: 2, hint: "No horizontal forces (ignoring air)." },
+                { q: "Tension in a pulley string is different on left vs right side?", options: ["Yes", "No", "Only if moving", "Depends on mass"], a: 1, hint: "For an IDEAL (light, smooth) pulley, it is the SAME." },
+                { q: "Why is it easier to pull a sled than push it?", options: ["Mass decreases", "Friction decreases", "Gravity decreases", "Inertia decreases"], a: 1, hint: "Pulling has upward component, reducing Normal Force and thus Friction." },
+                { q: "Object slides down rough slope at constant v. Net Force?", options: ["mg sin θ", "friction", "Zero", "mg"], a: 2, hint: "Constant velocity = Zero acceleration = Zero Net Force." },
+                { q: "Angle of repose (sliding starts) depends on mass?", options: ["Yes", "No", "Sometimes", "Only for steel"], a: 1, hint: "tan θ = µ. Mass cancels out." },
+                { q: "Connected blocks: Rope breaks. Behind block will...", options: ["Stop instantly", "Decelerate", "Accelerate backwards", "Keep constant v"], a: 1, hint: "Tension is gone, but friction remains." }
+            ]
+        };
+
+        // --- Components ---
+
+        const TabButton = ({ active, onClick, icon, label }) => (
+            <button
+                onClick={onClick}
+                className={`flex items-center space-x-2 px-4 py-3 rounded-lg transition-all duration-200 w-full md:w-auto mb-2 md:mb-0 ${
+                    active ? 'bg-indigo-600 text-white shadow-lg transform scale-105' : 'bg-white text-gray-600 hover:bg-indigo-50'
+                }`}
+            >
+                <i className={`fas ${icon}`}></i>
+                <span>{label}</span>
+            </button>
+        );
+
+        const SectionTitle = ({ title, subtitle }) => (
+            <div className="mb-6 border-b pb-4">
+                <h2 className="text-3xl font-bold text-gray-800">{title}</h2>
+                <p className="text-gray-500 mt-1">{subtitle}</p>
+            </div>
+        );
+
+        // 1. Learning Objectives
+        const Objectives = () => {
+            return (
+                <div className="bg-white p-8 rounded-2xl shadow-sm fade-in">
+                    <SectionTitle title="Learning Roadmap" subtitle="Your goals for the next 2 weeks" />
+                    <div className="grid md:grid-cols-2 gap-8">
+                        <div className="bg-blue-50 p-6 rounded-xl border border-blue-100">
+                            <h3 className="font-bold text-xl text-blue-800 mb-4"><i className="fas fa-calendar-week mr-2"></i>Week 1: Systems & Vectors</h3>
+                            <ul className="space-y-3">
+                                {objectives.week1.map((obj, i) => (
+                                    <li key={i} className="flex items-start">
+                                        <input type="checkbox" className="mt-1.5 mr-3 h-4 w-4 text-blue-600 rounded" />
+                                        <span className="text-gray-700">{obj}</span>
+                                    </li>
+                                ))}
+                            </ul>
+                        </div>
+                        <div className="bg-purple-50 p-6 rounded-xl border border-purple-100">
+                            <h3 className="font-bold text-xl text-purple-800 mb-4"><i className="fas fa-mountain mr-2"></i>Week 2: Inclined Planes</h3>
+                            <ul className="space-y-3">
+                                {objectives.week2.map((obj, i) => (
+                                    <li key={i} className="flex items-start">
+                                        <input type="checkbox" className="mt-1.5 mr-3 h-4 w-4 text-purple-600 rounded" />
+                                        <span className="text-gray-700">{obj}</span>
+                                    </li>
+                                ))}
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // 2. Big Picture
+        const BigPicture = () => (
+            <div className="bg-white p-8 rounded-2xl shadow-sm fade-in text-center">
+                <SectionTitle title="The Big Picture" subtitle="How this chapter extends our knowledge" />
+                <div className="max-w-4xl mx-auto mt-8">
+                    <div className="flex flex-col md:flex-row items-center justify-center gap-6">
+                        <div className="p-4 bg-gray-100 rounded-lg border-2 border-dashed border-gray-300 opacity-70">
+                            <div className="font-bold text-gray-500">Chapter 3</div>
+                            <div className="text-xl font-bold text-gray-800">1D Forces</div>
+                            <p className="text-sm mt-2">Forces in a straight line</p>
+                            <p className="text-xs text-gray-500">(Up/Down, Left/Right)</p>
+                        </div>
+
+                        <div className="text-4xl text-purple-500 animate-pulse"><i className="fas fa-arrow-right transform rotate-90 md:rotate-0"></i></div>
+
+                        <div className="p-6 bg-purple-100 rounded-xl border-2 border-purple-500 shadow-lg transform scale-105">
+                            <div className="font-bold text-purple-600">Chapter 4 (Current)</div>
+                            <div className="text-2xl font-bold text-purple-900">2D Forces</div>
+                            <p className="text-sm mt-2">Forces at angles & Systems</p>
+                            <div className="mt-3 bg-white p-2 rounded text-purple-800 font-mono text-sm">
+                                Fx, Fy, Inclined Planes
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div className="mt-10 bg-yellow-50 p-6 rounded-lg border border-yellow-200 text-left">
+                        <h4 className="font-bold text-yellow-800 mb-2">Why this matters:</h4>
+                        <p className="text-gray-700">Real life isn't just up and down or left and right. Forces act at all sorts of angles! This chapter gives you the tools (Vectors) to handle complex situations like sliding down a hill or pulling a sled.</p>
+                    </div>
+                </div>
+            </div>
+        );
+
+        // 3. Study Guide
+        const StudyGuide = () => {
+            const [openIndex, setOpenIndex] = useState(null);
+            const questions = [
+                { q: "What is a 'System' in physics?", a: "A group of objects that we choose to analyze together. When they move with the same acceleration, we can treat them as one big object to find the total force or acceleration." },
+                { q: "What are 'Internal Forces'?", a: "Forces that objects within a system exert on each other (like tension in a coupling between train cars). Internal forces cancel out when looking at the whole system." },
+                { q: "How do I split a diagonal force?", a: "Use trigonometry! If a force F is at angle θ to the horizontal: Horizontal component = F cos θ, Vertical component = F sin θ." },
+                { q: "Why does an object slide down a ramp?", a: "Because a component of its weight points down the slope (mg sin θ). If this is greater than friction, it slides." },
+                { q: "Does the Normal Force always equal Weight?", a: "No! On a slope, Normal Force is less than weight (R = mg cos θ). If you pull upwards on an object, Normal Force decreases." }
+            ];
+
+            return (
+                <div className="bg-white p-8 rounded-2xl shadow-sm fade-in">
+                    <SectionTitle title="Interactive Study Guide" subtitle="Click the questions to reveal the answers" />
+                    <div className="space-y-4 max-w-3xl mx-auto">
+                        {questions.map((item, idx) => (
+                            <div key={idx} className="border rounded-lg overflow-hidden">
+                                <button
+                                    onClick={() => setOpenIndex(openIndex === idx ? null : idx)}
+                                    className="w-full text-left px-6 py-4 bg-gray-50 hover:bg-gray-100 font-semibold flex justify-between items-center transition-colors"
+                                >
+                                    <span>{item.q}</span>
+                                    <i className={`fas fa-chevron-down transition-transform ${openIndex === idx ? 'rotate-180' : ''}`}></i>
+                                </button>
+                                {openIndex === idx && (
+                                    <div className="px-6 py-4 bg-purple-50 text-purple-900 border-t animate-fade-in">
+                                        <i className="fas fa-lightbulb text-yellow-500 mr-2"></i>
+                                        {item.a}
+                                    </div>
+                                )}
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            );
+        };
+
+        // 4. Vector Visualiser
+        const VectorVisualiser = () => {
+            const [angle, setAngle] = useState(30);
+            const force = 100;
+            // Convert to radians for math
+            const rad = angle * (Math.PI / 180);
+            const fx = force * Math.cos(rad);
+            const fy = force * Math.sin(rad);
+
+            return (
+                <div className="bg-white p-8 rounded-2xl shadow-sm fade-in">
+                    <SectionTitle title="Vector Visualiser" subtitle="Resolving Forces into Components" />
+                    <div className="grid md:grid-cols-2 gap-8 items-center">
+                        <div className="bg-gray-50 p-6 rounded-xl border border-gray-200">
+                            <div className="mb-4">
+                                <label className="block text-sm font-bold text-gray-700 mb-2">Adjust Angle (θ): {angle}°</label>
+                                <input 
+                                    type="range" 
+                                    min="0" 
+                                    max="90" 
+                                    value={angle} 
+                                    onChange={(e) => setAngle(parseInt(e.target.value))} 
+                                    className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer"
+                                />
+                            </div>
+                            <div className="space-y-4">
+                                <div className="p-4 bg-white rounded border border-l-4 border-l-blue-500">
+                                    <h4 className="font-bold text-gray-600">Total Force (F)</h4>
+                                    <p className="text-2xl font-bold text-blue-600">100 N</p>
+                                </div>
+                                <div className="p-4 bg-white rounded border border-l-4 border-l-green-500">
+                                    <h4 className="font-bold text-gray-600">Horizontal (Fx = F cos θ)</h4>
+                                    <p className="text-2xl font-bold text-green-600">{fx.toFixed(1)} N</p>
+                                </div>
+                                <div className="p-4 bg-white rounded border border-l-4 border-l-red-500">
+                                    <h4 className="font-bold text-gray-600">Vertical (Fy = F sin θ)</h4>
+                                    <p className="text-2xl font-bold text-red-600">{fy.toFixed(1)} N</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="h-80 bg-white border-2 border-dashed border-gray-300 rounded-xl relative flex items-end p-8">
+                            {/* SVG Graph */}
+                            <svg viewBox="0 0 400 300" className="w-full h-full">
+                                {/* Axes */}
+                                <line x1="50" y1="250" x2="350" y2="250" stroke="#cbd5e1" strokeWidth="2" />
+                                <line x1="50" y1="250" x2="50" y2="50" stroke="#cbd5e1" strokeWidth="2" />
+                                
+                                {/* Fx Vector */}
+                                <line x1="50" y1="250" x2={50 + fx*2.5} y2="250" stroke="#22c55e" strokeWidth="4" markerEnd="url(#arrowgreen)" />
+                                <text x={50 + fx*1.25} y="270" fill="#16a34a" fontWeight="bold">Fx</text>
+
+                                {/* Fy Vector (Dashed projection) */}
+                                <line x1={50 + fx*2.5} y1="250" x2={50 + fx*2.5} y2={250 - fy*2.5} stroke="#ef4444" strokeWidth="2" strokeDasharray="5,5" />
+                                <text x={50 + fx*2.6} y={250 - fy*1.25} fill="#dc2626" fontWeight="bold">Fy</text>
+
+                                {/* Main Force Vector */}
+                                <line x1="50" y1="250" x2={50 + fx*2.5} y2={250 - fy*2.5} stroke="#3b82f6" strokeWidth="5" markerEnd="url(#arrowblue)" />
+                                <text x={50 + fx*1.25} y={250 - fy*1.25 - 10} fill="#2563eb" fontWeight="bold">F</text>
+                                
+                                {/* Angle Arc */}
+                                <path d={`M 90 250 A 40 40 0 0 0 ${50 + 40*Math.cos(rad)} ${250 - 40*Math.sin(rad)}`} fill="none" stroke="gray" />
+                                <text x="100" y="240" fontSize="12">θ</text>
+
+                                <defs>
+                                    <marker id="arrowblue" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#3b82f6" /></marker>
+                                    <marker id="arrowgreen" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#22c55e" /></marker>
+                                </defs>
+                            </svg>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // 5. System Solver
+        const SystemSolver = () => {
+            const [step, setStep] = useState(0);
+            const steps = [
+                { title: "The Problem", content: "Two blocks, A (3 kg) and B (2 kg), are connected by a light string on a smooth floor. You pull block B with a force of 20 N. Find (1) Acceleration and (2) Tension." },
+                { title: "Step 1: The 'System' View", content: <div><p>Imagine A and B are glued together as one big block.</p><p><b>Total Mass = 3 + 2 = 5 kg</b></p><p><b>Net Force = 20 N</b> (Tension is internal, so we ignore it!)</p></div> },
+                { title: "Step 2: Find Acceleration", content: <div><p>Use F = ma for the WHOLE system:</p><div className="bg-gray-100 p-3 mt-2 font-mono rounded">20 = 5 × a</div><div className="font-mono mt-2 font-bold text-indigo-600">a = 4 m/s²</div></div> },
+                { title: "Step 3: The 'Individual' View", content: <div><p>Now, zoom in on just <b>Block A</b> (the one being dragged behind).</p><p>What pulls A? Only the Tension (T).</p><p>We know mass of A = 3 kg, and a = 4 m/s².</p></div> },
+                { title: "Step 4: Find Tension", content: <div><p>Use F = ma for BLOCK A only:</p><div className="bg-gray-100 p-3 mt-2 font-mono rounded">T = m_A × a</div><div className="font-mono mt-2">T = 3 × 4</div><div className="font-mono mt-2 font-bold text-indigo-600">T = 12 N</div></div> }
+            ];
+
+            return (
+                <div className="bg-white p-8 rounded-2xl shadow-sm fade-in">
+                    <SectionTitle title="System Solver" subtitle="Solving Connected Particles Problems" />
+                    <div className="max-w-2xl mx-auto">
+                        <div className="mb-8">
+                            <div className="flex justify-between items-center mb-4">
+                                {steps.map((_, i) => (
+                                    <div key={i} className={`h-2 flex-1 mx-1 rounded-full ${i <= step ? 'bg-indigo-500' : 'bg-gray-200'}`}></div>
+                                ))}
+                            </div>
+                            <div className="bg-indigo-50 p-8 rounded-xl min-h-[200px] flex flex-col justify-center border border-indigo-100">
+                                <h3 className="text-xl font-bold text-indigo-800 mb-4">{steps[step].title}</h3>
+                                <div className="text-lg text-gray-700">{steps[step].content}</div>
+                            </div>
+                        </div>
+                        <div className="flex justify-between">
+                            <button onClick={() => setStep(Math.max(0, step - 1))} disabled={step === 0} className="px-6 py-2 rounded-lg bg-gray-200 disabled:opacity-50 hover:bg-gray-300 font-medium">Back</button>
+                            <button onClick={() => setStep(Math.min(steps.length - 1, step + 1))} disabled={step === steps.length - 1} className="px-6 py-2 rounded-lg bg-indigo-600 text-white disabled:opacity-50 hover:bg-indigo-700 font-medium shadow-md">Next Step</button>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // 6. Flashcards
+        const Flashcards = () => {
+            const [current, setCurrent] = useState(0);
+            const [isFlipped, setIsFlipped] = useState(false);
+
+            const nextCard = () => {
+                setIsFlipped(false);
+                setTimeout(() => setCurrent((current + 1) % flashcardsData.length), 300);
+            };
+
+            return (
+                <div className="bg-white p-8 rounded-2xl shadow-sm fade-in flex flex-col items-center">
+                    <SectionTitle title="Concept Flashcards" subtitle="Vocabulary of Chapter 4" />
+                    <div className="relative w-80 h-48 cursor-pointer card-flip" onClick={() => setIsFlipped(!isFlipped)}>
+                        <div className={`card-inner ${isFlipped ? 'flipped' : ''}`}>
+                            <div className="card-front bg-gradient-to-br from-indigo-500 to-purple-600 text-white text-2xl font-bold rounded-xl border-2 border-indigo-600 shadow-xl">
+                                {flashcardsData[current].front}
+                            </div>
+                            <div className="card-back bg-white text-gray-800 text-lg font-medium text-center p-4 rounded-xl border-2 border-indigo-300 shadow-xl">
+                                {flashcardsData[current].back}
+                            </div>
+                        </div>
+                    </div>
+                    <div className="mt-8 flex space-x-4">
+                        <button onClick={() => setIsFlipped(!isFlipped)} className="px-6 py-2 bg-gray-200 rounded-full hover:bg-gray-300 font-medium">
+                            Flip Card
+                        </button>
+                        <button onClick={nextCard} className="px-6 py-2 bg-indigo-600 text-white rounded-full hover:bg-indigo-700 font-medium shadow-md">
+                            Next Card <i className="fas fa-arrow-right ml-2"></i>
+                        </button>
+                    </div>
+                    <p className="mt-4 text-gray-400 text-sm">Card {current + 1} of {flashcardsData.length}</p>
+                </div>
+            );
+        };
+
+        // 7. Inclined Plane Visualiser
+        const InclinedPlane = () => {
+            return (
+                <div className="bg-white p-8 rounded-2xl shadow-sm fade-in">
+                    <SectionTitle title="Inclined Plane Cheat Sheet" subtitle="Memorize these components!" />
+                    <div className="flex flex-col md:flex-row items-center justify-center gap-8">
+                        <div className="w-full md:w-1/2">
+                            <svg viewBox="0 0 300 200" className="w-full">
+                                {/* Slope */}
+                                <path d="M 20 180 L 280 180 L 280 50 Z" fill="#e0e7ff" stroke="#4f46e5" strokeWidth="2" />
+                                {/* Angle */}
+                                <text x="60" y="170" fill="#4f46e5">θ</text>
+                                {/* Block */}
+                                <g transform="translate(150, 115) rotate(-26.5)">
+                                    <rect x="-25" y="-25" width="50" height="50" fill="#818cf8" stroke="black" />
+                                    {/* Normal Force */}
+                                    <line x1="0" y1="0" x2="0" y2="-60" stroke="green" strokeWidth="3" markerEnd="url(#arrowgreen)" />
+                                    <text x="5" y="-65" fill="green" fontSize="12">R</text>
+                                    {/* Weight Components */}
+                                    <line x1="0" y1="0" x2="0" y2="50" stroke="red" strokeWidth="2" strokeDasharray="4,2" />
+                                    <text x="5" y="60" fill="red" fontSize="10">mg cos θ</text>
+                                    
+                                    <line x1="0" y1="0" x2="-50" y2="0" stroke="red" strokeWidth="2" strokeDasharray="4,2" />
+                                    <text x="-60" y="-5" fill="red" fontSize="10">mg sin θ</text>
+                                </g>
+                                {/* True Weight */}
+                                <line x1="150" y1="115" x2="150" y2="190" stroke="black" strokeWidth="3" markerEnd="url(#arrowblack)" />
+                                <text x="155" y="195" fontWeight="bold">mg (Weight)</text>
+
+                                <defs>
+                                    <marker id="arrowblack" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="black" /></marker>
+                                </defs>
+                            </svg>
+                        </div>
+                        <div className="w-full md:w-1/2 space-y-4">
+                            <div className="p-4 bg-red-50 rounded-lg border border-red-200">
+                                <h4 className="font-bold text-red-800">mg sin θ (The Slider)</h4>
+                                <p className="text-sm text-red-600">This component is parallel to the slope. It pulls the object DOWN the ramp.</p>
+                            </div>
+                            <div className="p-4 bg-green-50 rounded-lg border border-green-200">
+                                <h4 className="font-bold text-green-800">mg cos θ (The Presser)</h4>
+                                <p className="text-sm text-green-600">This component is perpendicular. It presses the object INTO the ramp. It is balanced by Normal Force (R).</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // 8. Interactive Game (Vector Detective)
+        const Game = () => {
+            const [score, setScore] = useState(0);
+            const [qIndex, setQIndex] = useState(0);
+            const [feedback, setFeedback] = useState("");
+            
+            const scenarios = [
+                { text: "A car moving at constant velocity on a rough road.", answer: "Net Force = 0", options: ["Net Force > 0", "Net Force < 0", "Net Force = 0"] },
+                { text: "A book resting on a slope.", answer: "Friction = mg sin θ", options: ["Friction = mg", "Friction = mg sin θ", "Friction = 0"] },
+                { text: "Pushing a lawnmower (Force acts down & forward).", answer: "Increases Normal Force", options: ["Increases Normal Force", "Decreases Normal Force", "No change"] },
+                { text: "Pulling a suitcase (Force acts up & forward).", answer: "Decreases Friction", options: ["Increases Friction", "Decreases Friction", "No change"] }
+            ];
+
+            const handleGuess = (opt) => {
+                if (opt === scenarios[qIndex].answer) {
+                    setScore(score + 1);
+                    setFeedback("Correct! 🎉");
+                } else {
+                    setFeedback("Oops! Try again.");
+                }
+                setTimeout(() => {
+                    setFeedback("");
+                    setQIndex((qIndex + 1) % scenarios.length);
+                }, 1500);
+            };
+
+            return (
+                <div className="bg-white p-8 rounded-2xl shadow-sm fade-in text-center">
+                    <SectionTitle title="Vector Detective" subtitle="Analyze the Forces" />
+                    <div className="max-w-xl mx-auto bg-gray-900 text-white p-8 rounded-xl shadow-xl">
+                        <div className="text-right mb-4 text-yellow-400 font-mono">Score: {score}</div>
+                        <div className="text-4xl mb-6">🕵️‍♂️</div>
+                        <h3 className="text-xl font-bold mb-6">"{scenarios[qIndex].text}"</h3>
+                        <p className="mb-4 text-gray-400">What is happening physically?</p>
+                        <div className="grid gap-4">
+                            {scenarios[qIndex].options.map((opt, i) => (
+                                <button key={i} onClick={() => handleGuess(opt)} className="bg-indigo-600 hover:bg-indigo-500 py-3 rounded-lg font-bold transition-colors shadow-lg">
+                                    {opt}
+                                </button>
+                            ))}
+                        </div>
+                        {feedback && <div className="mt-4 text-xl font-bold text-yellow-300 animate-pulse">{feedback}</div>}
+                    </div>
+                </div>
+            );
+        };
+
+        // 9. Quiz Component
+        const Quiz = ({ level, questions }) => {
+            const [answers, setAnswers] = useState({});
+            const [showHint, setShowHint] = useState({});
+
+            const handleAnswer = (qIdx, optIdx) => {
+                setAnswers({ ...answers, [qIdx]: optIdx });
+            };
+
+            const toggleHint = (qIdx) => {
+                setShowHint({ ...showHint, [qIdx]: !showHint[qIdx] });
+            };
+
+            const score = Object.keys(answers).reduce((acc, key) => {
+                return acc + (answers[key] === questions[key].a ? 1 : 0);
+            }, 0);
+
+            return (
+                <div className="bg-white p-8 rounded-2xl shadow-sm fade-in">
+                    <SectionTitle title={`Quiz: ${level} Level`} subtitle={`Test your knowledge - Score: ${score}/${questions.length}`} />
+                    <div className="space-y-8 max-w-3xl mx-auto">
+                        {questions.map((q, idx) => (
+                            <div key={idx} className="border-b pb-6 last:border-0">
+                                <div className="flex justify-between items-start mb-3">
+                                    <h3 className="font-semibold text-lg text-gray-800"><span className="text-indigo-500 mr-2">{idx + 1}.</span> {q.q}</h3>
+                                    <button onClick={() => toggleHint(idx)} className="text-yellow-600 text-sm hover:underline"><i className="far fa-lightbulb"></i> Hint</button>
+                                </div>
+                                {showHint[idx] && <div className="mb-3 text-sm bg-yellow-50 text-yellow-800 p-2 rounded">💡 {q.hint}</div>}
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    {q.options.map((opt, optIdx) => (
+                                        <button
+                                            key={optIdx}
+                                            onClick={() => handleAnswer(idx, optIdx)}
+                                            className={`py-2 px-4 rounded-lg text-left transition-colors border ${
+                                                answers[idx] === optIdx
+                                                    ? (optIdx === q.a ? 'bg-green-100 border-green-500 text-green-800' : 'bg-red-100 border-red-500 text-red-800')
+                                                    : 'hover:bg-gray-50 border-gray-200'
+                                            }`}
+                                        >
+                                            {opt}
+                                            {answers[idx] === optIdx && (optIdx === q.a ? <i className="fas fa-check float-right mt-1"></i> : <i className="fas fa-times float-right mt-1"></i>)}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            );
+        };
+
+        // 10. Checklist
+        const Checklist = () => {
+            return (
+                <div className="bg-white p-8 rounded-2xl shadow-sm fade-in">
+                    <SectionTitle title="Self-Evaluation" subtitle="Check off what you have mastered" />
+                    <div className="space-y-4 max-w-2xl mx-auto">
+                        {[
+                            "I can resolve a force vector into horizontal and vertical components.",
+                            "I can calculate the resultant of two forces using Pythagoras.",
+                            "I can solve 'connected particles' problems by finding the system acceleration first.",
+                            "I know that on a slope, weight splits into mg sin θ and mg cos θ.",
+                            "I can apply Newton's 2nd Law to an object on an inclined plane.",
+                            "I understand how pushing vs pulling affects friction."
+                        ].map((item, i) => (
+                            <label key={i} className="flex items-center space-x-3 p-4 border rounded-xl hover:bg-gray-50 cursor-pointer">
+                                <input type="checkbox" className="w-6 h-6 text-indigo-600 rounded focus:ring-indigo-500" />
+                                <span className="text-lg text-gray-700">{item}</span>
+                            </label>
+                        ))}
+                    </div>
+                    <div className="mt-8 p-6 bg-indigo-50 rounded-xl text-center">
+                        <p className="text-indigo-800 font-semibold">"Give me a lever long enough and a fulcrum on which to place it, and I shall move the world."</p>
+                        <p className="text-indigo-600 text-sm mt-2">- Archimedes</p>
+                    </div>
+                </div>
+            );
+        };
+
+        // Main App Component
+        const App = () => {
+            const [activeTab, setActiveTab] = useState('objectives');
+
+            const renderContent = () => {
+                switch(activeTab) {
+                    case 'objectives': return <Objectives />;
+                    case 'bigpicture': return <BigPicture />;
+                    case 'studyguide': return <StudyGuide />;
+                    case 'vector_vis': return <VectorVisualiser />;
+                    case 'system_solver': return <SystemSolver />;
+                    case 'inclined_plane': return <InclinedPlane />;
+                    case 'flashcards': return <Flashcards />;
+                    case 'game': return <Game />;
+                    case 'quiz_basic': return <Quiz level="Basic" questions={quizQuestions.basic} />;
+                    case 'quiz_inter': return <Quiz level="Intermediate" questions={quizQuestions.intermediate} />;
+                    case 'quiz_adv': return <Quiz level="Advanced" questions={quizQuestions.advanced} />;
+                    case 'checklist': return <Checklist />;
+                    default: return <Objectives />;
+                }
+            };
+
+            return (
+                <div className="min-h-screen pb-12">
+                    <header className="bg-white shadow-sm border-b sticky top-0 z-50">
+                        <div className="container mx-auto px-4 py-4 flex justify-between items-center">
+                            <h1 className="text-2xl font-bold text-indigo-600"><i className="fas fa-atom mr-2"></i>Physics Coach</h1>
+                            <div className="text-sm text-gray-500 font-medium">Chapter 4: Force & Motion (II)</div>
+                        </div>
+                    </header>
+                    
+                    <main className="container mx-auto px-4 py-8 flex flex-col md:flex-row gap-8">
+                        {/* Sidebar Navigation */}
+                        <nav className="md:w-64 flex-shrink-0">
+                            <div className="sticky top-24">
+                                <p className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3 px-4">Start Here</p>
+                                <TabButton active={activeTab === 'objectives'} onClick={() => setActiveTab('objectives')} icon="fa-bullseye" label="Objectives" />
+                                <TabButton active={activeTab === 'bigpicture'} onClick={() => setActiveTab('bigpicture')} icon="fa-map" label="Big Picture" />
+                                
+                                <p className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3 px-4 mt-6">Learn</p>
+                                <TabButton active={activeTab === 'studyguide'} onClick={() => setActiveTab('studyguide')} icon="fa-book-open" label="Study Guide" />
+                                
+                                <p className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3 px-4 mt-6">Interactive Tools</p>
+                                <TabButton active={activeTab === 'vector_vis'} onClick={() => setActiveTab('vector_vis')} icon="fa-drafting-compass" label="Vector Visualiser" />
+                                <TabButton active={activeTab === 'system_solver'} onClick={() => setActiveTab('system_solver')} icon="fa-link" label="System Solver" />
+                                <TabButton active={activeTab === 'inclined_plane'} onClick={() => setActiveTab('inclined_plane')} icon="fa-mountain" label="Inclined Plane" />
+
+                                <p className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3 px-4 mt-6">Practice</p>
+                                <TabButton active={activeTab === 'flashcards'} onClick={() => setActiveTab('flashcards')} icon="fa-clone" label="Flashcards" />
+                                <TabButton active={activeTab === 'game'} onClick={() => setActiveTab('game')} icon="fa-gamepad" label="Vector Detective" />
+                                
+                                <p className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3 px-4 mt-6">Test</p>
+                                <TabButton active={activeTab === 'quiz_basic'} onClick={() => setActiveTab('quiz_basic')} icon="fa-star-half-alt" label="Quiz: Basic" />
+                                <TabButton active={activeTab === 'quiz_inter'} onClick={() => setActiveTab('quiz_inter')} icon="fa-star" label="Quiz: Level 2" />
+                                <TabButton active={activeTab === 'quiz_adv'} onClick={() => setActiveTab('quiz_adv')} icon="fa-medal" label="Quiz: Advanced" />
+                                <TabButton active={activeTab === 'checklist'} onClick={() => setActiveTab('checklist')} icon="fa-check-double" label="Checklist" />
+                            </div>
+                        </nav>
+
+                        {/* Main Content Area */}
+                        <div className="flex-grow">
+                            {renderContent()}
+                        </div>
+                    </main>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>

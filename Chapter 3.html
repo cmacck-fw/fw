@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Physics Learning Hub: Force and Motion (I)</title>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f0f9ff; }
+        .card-flip { perspective: 1000px; }
+        .card-inner { position: relative; width: 100%; height: 100%; transition: transform 0.6s; transform-style: preserve-3d; }
+        .card-front, .card-back { position: absolute; width: 100%; height: 100%; backface-visibility: hidden; display: flex; align-items: center; justify-content: center; border-radius: 0.5rem; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); }
+        .card-back { transform: rotateY(180deg); background-color: #dbeafe; }
+        .flipped { transform: rotateY(180deg); }
+        .fade-in { animation: fadeIn 0.5s; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // --- Data ---
+
+        const objectives = {
+            week1: [
+                "Define Force and its unit (Newton).",
+                "Understand Newton's First Law (Inertia).",
+                "Distinguish between Mass (kg) and Weight (N).",
+                "Draw Free-Body Diagrams (FBD) to identify forces acting on an object.",
+                "Understand Friction (static vs. kinetic) and Fluid Resistance."
+            ],
+            week2: [
+                "State and apply Newton's Second Law (F_net = ma).",
+                "Solve problems involving net force, mass, and acceleration.",
+                "State and apply Newton's Third Law (Action and Reaction).",
+                "Identify action-reaction pairs in various situations.",
+                "Explain the 'feeling of weight' (apparent weight) in elevators."
+            ]
+        };
+
+        const flashcardsData = [
+            { front: "Newton (N)", back: "The SI unit of force. 1 N is the force needed to accelerate 1 kg by 1 m/s²." },
+            { front: "Newton's First Law", back: "An object stays at rest or moves at constant velocity unless acted upon by a net force. (Law of Inertia)." },
+            { front: "Inertia", back: "The tendency of an object to resist changes in its motion. Depends ONLY on Mass." },
+            { front: "Mass vs. Weight", back: "Mass (kg) is amount of matter (constant). Weight (N) is gravity's pull (W=mg). Weight changes on the Moon!" },
+            { front: "Newton's Second Law", back: "F_net = ma. Net Force = Mass × Acceleration." },
+            { front: "Newton's Third Law", back: "For every action, there is an equal and opposite reaction acting on DIFFERENT bodies." },
+            { front: "Normal Force (R)", back: "The support force from a surface, acting perpendicular (90°) to the surface." },
+            { front: "Friction (f)", back: "A force that opposes relative motion between surfaces." },
+            { front: "Net Force", back: "The vector sum of all forces acting on an object." },
+            { front: "Terminal Velocity", back: "Constant speed reached when air resistance equals weight." }
+        ];
+
+        const quizQuestions = {
+            basic: [
+                { q: "What is the unit of Force?", options: ["Kilogram", "Newton", "Joule", "Watt"], a: 1, hint: "Named after the apple guy." },
+                { q: "Which property determines Inertia?", options: ["Velocity", "Volume", "Mass", "Weight"], a: 2, hint: "Harder to push a truck than a bike." },
+                { q: "If net force is zero, what happens to a moving object?", options: ["Stops immediately", "Slows down", "Continues at constant velocity", "Accelerates"], a: 2, hint: "Newton's First Law." },
+                { q: "What is the formula for Weight?", options: ["W = m/g", "W = mg", "W = ma", "W = 1/2 mv²"], a: 1, hint: "Mass times gravity." },
+                { q: "Action and Reaction forces always act on...", options: ["The same object", "Different objects", "Stationary objects", "Gravity only"], a: 1, hint: "You push wall, wall pushes you." },
+                { q: "1 kg on Earth weighs approximately...", options: ["1 N", "9.81 N", "100 N", "0 N"], a: 1, hint: "Multiply by g (~9.81)." },
+                { q: "Friction always acts in a direction...", options: ["Same as motion", "Opposite to motion", "Perpendicular to motion", "Downwards"], a: 1, hint: "It tries to stop the sliding." },
+                { q: "Who formulated the 3 laws of motion?", options: ["Einstein", "Galileo", "Newton", "Tesla"], a: 2, hint: "Isaac..." },
+                { q: "Is Force a scalar or vector?", options: ["Scalar", "Vector"], a: 1, hint: "Does direction matter?" },
+                { q: "What is the net force on a car cruising at constant speed?", options: ["Engine force", "Friction", "Zero", "Weight"], a: 2, hint: "Constant speed = No acceleration." }
+            ],
+            intermediate: [
+                { q: "A 10kg box is pushed with 50N. Friction is 10N. What is F_net?", options: ["60N", "50N", "40N", "10N"], a: 2, hint: "50N forward - 10N backward." },
+                { q: "Using the result from Q1 (F_net=40N), what is the acceleration (m=10kg)?", options: ["0.25 m/s²", "4 m/s²", "5 m/s²", "400 m/s²"], a: 1, hint: "a = F_net / m" },
+                { q: "A book sits on a table. The reaction to the Weight (Earth pulls Book) is...", options: ["Table pushes Book", "Book pushes Table", "Book pulls Earth", "Earth pushes Table"], a: 2, hint: "Swap the nouns: Earth pulls Book -> Book pulls Earth." },
+                { q: "If you go to the Moon, what changes?", options: ["Mass only", "Weight only", "Both", "Neither"], a: 1, hint: "Your atoms stay the same, but gravity is weaker." },
+                { q: "A lift accelerates UPWARDS. Your apparent weight (scale reading)...", options: ["Increases", "Decreases", "Stays same", "Becomes zero"], a: 0, hint: "Floor must push harder to accelerate you up." },
+                { q: "What is the acceleration of a falling object (no air resistance) of mass 50kg?", options: ["50 m/s²", "9.81 m/s²", "0", "Depends on size"], a: 1, hint: "Gravity accelerates everything at g." },
+                { q: "Calculate the weight of a 50kg student (g=10).", options: ["5 N", "50 N", "500 N", "5000 N"], a: 2, hint: "W = 50 × 10." },
+                { q: "Why do passengers lurch forward when a bus brakes?", options: ["Force pushes them", "Inertia", "Gravity", "Air resistance"], a: 1, hint: "Body wants to keep moving." },
+                { q: "Is the normal force always equal to weight?", options: ["Yes", "No"], a: 1, hint: "What if the surface is slanted?" },
+                { q: "Terminal velocity occurs when...", options: ["Weight > Air Resistance", "Air Resistance > Weight", "Weight = Air Resistance", "Friction = 0"], a: 2, hint: "Net force becomes zero." }
+            ],
+            advanced: [
+                { q: "A 2kg block is pushed up a smooth slope. Force=30N, W_parallel=10N. Acceleration?", options: ["5 m/s²", "10 m/s²", "15 m/s²", "20 m/s²"], a: 1, hint: "Net Force = 30 - 10 = 20N. a = 20/2." },
+                { q: "Rocket propulsion works mainly due to...", options: ["Newton's 1st Law", "Newton's 2nd Law", "Newton's 3rd Law", "Gravity"], a: 2, hint: "Rocket pushes gas down, gas pushes rocket up." },
+                { q: "In a lift accelerating down at 2 m/s², what is the R on a 50kg man? (g=10)", options: ["500N", "600N", "400N", "100N"], a: 2, hint: "mg - R = ma -> 500 - R = 50(2) -> R = 400." },
+                { q: "If action and reaction are equal, why don't they cancel out?", options: ["They do cancel", "They act on DIFFERENT objects", "They are different types", "Friction prevents it"], a: 1, hint: "Cancellation only happens for forces on the SAME object." },
+                { q: "Two teams pull a rope (Tug of War). Team A wins. Which force is larger?", options: ["Force A pulls rope", "Force B pulls rope", "Friction on Team A's feet", "Tension"], a: 2, hint: "The external force (ground friction) determines the winner." },
+                { q: "A 5kg object falls with air resistance 10N. Accel? (g=10)", options: ["10 m/s²", "8 m/s²", "12 m/s²", "2 m/s²"], a: 1, hint: "W=50N. F_net = 50 - 10 = 40N. a = 40/5." },
+                { q: "On a frictionless surface, a force F accelerates mass m. If force is 2F and mass is 2m, a is...", options: ["a", "2a", "4a", "a/2"], a: 0, hint: "a_new = 2F / 2m = F/m." },
+                { q: "A coin and feather fall in a vacuum. Which has greater Net Force?", options: ["Coin", "Feather", "Same", "Zero"], a: 0, hint: "Coin has more mass, so more Weight (Force). But same acceleration." },
+                { q: "Static friction is...", options: ["Constant", "Always > Kinetic", "Adjustable up to a max", "Zero"], a: 2, hint: "It matches your push until it slips." },
+                { q: "Identify the force pair: Apple pulls Earth up.", options: ["Earth pulls Apple down", "Stem pulls Apple", "Air pushes Apple", "None"], a: 0, hint: "Gravitational pair." }
+            ]
+        };
+
+        // --- Components ---
+
+        const TabButton = ({ active, onClick, icon, label }) => (
+            <button
+                onClick={onClick}
+                className={`flex items-center space-x-2 px-4 py-3 rounded-lg transition-all duration-200 w-full md:w-auto mb-2 md:mb-0 ${
+                    active ? 'bg-indigo-600 text-white shadow-lg transform scale-105' : 'bg-white text-gray-600 hover:bg-indigo-50'
+                }`}
+            >
+                <i className={`fas ${icon}`}></i>
+                <span>{label}</span>
+            </button>
+        );
+
+        const SectionTitle = ({ title, subtitle }) => (
+            <div className="mb-6 border-b pb-4">
+                <h2 className="text-3xl font-bold text-gray-800">{title}</h2>
+                <p className="text-gray-500 mt-1">{subtitle}</p>
+            </div>
+        );
+
+        // 1. Objectives
+        const Objectives = () => {
+            return (
+                <div className="bg-white p-8 rounded-2xl shadow-sm fade-in">
+                    <SectionTitle title="Chapter 3 Objectives" subtitle="From 'How' it moves to 'Why' it moves" />
+                    <div className="grid md:grid-cols-2 gap-8">
+                        <div className="bg-blue-50 p-6 rounded-xl border border-blue-100">
+                            <h3 className="font-bold text-xl text-blue-800 mb-4"><i className="fas fa-search mr-2"></i>Week 1: The Concepts</h3>
+                            <ul className="space-y-3">
+                                {objectives.week1.map((obj, i) => (
+                                    <li key={i} className="flex items-start">
+                                        <input type="checkbox" className="mt-1.5 mr-3 h-4 w-4 text-blue-600 rounded" />
+                                        <span className="text-gray-700">{obj}</span>
+                                    </li>
+                                ))}
+                            </ul>
+                        </div>
+                        <div className="bg-purple-50 p-6 rounded-xl border border-purple-100">
+                            <h3 className="font-bold text-xl text-purple-800 mb-4"><i className="fas fa-calculator mr-2"></i>Week 2: The Math</h3>
+                            <ul className="space-y-3">
+                                {objectives.week2.map((obj, i) => (
+                                    <li key={i} className="flex items-start">
+                                        <input type="checkbox" className="mt-1.5 mr-3 h-4 w-4 text-purple-600 rounded" />
+                                        <span className="text-gray-700">{obj}</span>
+                                    </li>
+                                ))}
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // 2. Big Picture
+        const BigPicture = () => (
+            <div className="bg-white p-8 rounded-2xl shadow-sm fade-in text-center">
+                <SectionTitle title="The Big Picture: Dynamics" subtitle="Connecting Motion to Forces" />
+                <div className="max-w-4xl mx-auto mt-8">
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-center">
+                        <div className="p-4 bg-gray-100 rounded-lg border-2 border-dashed border-gray-300 opacity-70">
+                            <div className="font-bold text-gray-500">Chapter 2</div>
+                            <div className="text-xl font-bold text-gray-800">Kinematics</div>
+                            <p className="text-sm mt-2">Describing Motion</p>
+                            <p className="text-xs text-gray-500">(Velocity, Acceleration)</p>
+                        </div>
+
+                        <div className="text-4xl text-indigo-500 animate-bounce"><i className="fas fa-arrow-right transform rotate-90 md:rotate-0"></i></div>
+
+                        <div className="p-6 bg-indigo-100 rounded-xl border-2 border-indigo-500 shadow-lg transform scale-105">
+                            <div className="font-bold text-indigo-600">Chapter 3 (Current)</div>
+                            <div className="text-2xl font-bold text-indigo-900">Dynamics</div>
+                            <p className="text-sm mt-2">Explaining Motion</p>
+                            <div className="mt-3 bg-white p-2 rounded text-indigo-800 font-mono text-sm">
+                                F_net = ma
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div className="mt-10 grid grid-cols-1 md:grid-cols-3 gap-4 text-left">
+                        <div className="bg-blue-50 p-4 rounded-lg">
+                            <span className="font-bold text-blue-700">1st Law (Inertia)</span>
+                            <p className="text-sm text-blue-900">Objects want to keep doing what they are doing.</p>
+                        </div>
+                        <div className="bg-green-50 p-4 rounded-lg">
+                            <span className="font-bold text-green-700">2nd Law (Acceleration)</span>
+                            <p className="text-sm text-green-900">Force causes change in velocity. More mass = harder to change.</p>
+                        </div>
+                        <div className="bg-red-50 p-4 rounded-lg">
+                            <span className="font-bold text-red-700">3rd Law (Interaction)</span>
+                            <p className="text-sm text-red-900">Forces always come in pairs. You push me, I push you.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        );
+
+        // 3. Study Guide
+        const StudyGuide = () => {
+            const [openIndex, setOpenIndex] = useState(null);
+            const questions = [
+                { q: "What is a Force?", a: "A push or a pull. It is a vector (magnitude + direction). Measured in Newtons (N)." },
+                { q: "What is Inertia?", a: "Inertia is the 'laziness' of objects. They resist changes to their motion. Mass is the measure of inertia. A 100kg rock has more inertia than a 1kg rock." },
+                { q: "What is the difference between Mass and Weight?", a: "Mass (kg) is how much 'stuff' is in you. Weight (N) is how hard gravity pulls you. On the Moon, your Mass is the same, but your Weight is less." },
+                { q: "Why don't action and reaction forces cancel out?", a: "Because they act on DIFFERENT objects! If I push the wall (Action), the wall pushes ME (Reaction). The forces act on two different things." },
+                { q: "Does friction always stop motion?", a: "No! Static friction can actually cause motion (like walking - friction pushes your foot forward). Kinetic friction usually opposes sliding." }
+            ];
+
+            return (
+                <div className="bg-white p-8 rounded-2xl shadow-sm fade-in">
+                    <SectionTitle title="Interactive Study Guide" subtitle="Click the questions to reveal the answers" />
+                    <div className="space-y-4 max-w-3xl mx-auto">
+                        {questions.map((item, idx) => (
+                            <div key={idx} className="border rounded-lg overflow-hidden">
+                                <button
+                                    onClick={() => setOpenIndex(openIndex === idx ? null : idx)}
+                                    className="w-full text-left px-6 py-4 bg-gray-50 hover:bg-gray-100 font-semibold flex justify-between items-center"
+                                >
+                                    <span>{item.q}</span>
+                                    <i className={`fas fa-chevron-down transition-transform ${openIndex === idx ? 'rotate-180' : ''}`}></i>
+                                </button>
+                                {openIndex === idx && (
+                                    <div className="px-6 py-4 bg-indigo-50 text-indigo-900 border-t">
+                                        <i className="fas fa-lightbulb text-yellow-500 mr-2"></i>
+                                        {item.a}
+                                    </div>
+                                )}
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            );
+        };
+
+        // 4. Flashcards
+        const Flashcards = () => {
+            const [current, setCurrent] = useState(0);
+            const [isFlipped, setIsFlipped] = useState(false);
+
+            const nextCard = () => {
+                setIsFlipped(false);
+                setTimeout(() => setCurrent((current + 1) % flashcardsData.length), 300);
+            };
+
+            return (
+                <div className="bg-white p-8 rounded-2xl shadow-sm fade-in flex flex-col items-center">
+                    <SectionTitle title="Concept Flashcards" subtitle="Master the Language of Forces" />
+                    <div className="relative w-80 h-48 cursor-pointer card-flip" onClick={() => setIsFlipped(!isFlipped)}>
+                        <div className={`card-inner ${isFlipped ? 'flipped' : ''}`}>
+                            <div className="card-front bg-gradient-to-br from-indigo-500 to-purple-600 text-white text-2xl font-bold rounded-xl border-2 border-indigo-600 shadow-xl">
+                                {flashcardsData[current].front}
+                            </div>
+                            <div className="card-back bg-white text-gray-800 text-lg font-medium text-center p-4 rounded-xl border-2 border-indigo-300 shadow-xl">
+                                {flashcardsData[current].back}
+                            </div>
+                        </div>
+                    </div>
+                    <div className="mt-8 flex space-x-4">
+                        <button onClick={() => setIsFlipped(!isFlipped)} className="px-6 py-2 bg-gray-200 rounded-full hover:bg-gray-300 font-medium">
+                            Flip Card
+                        </button>
+                        <button onClick={nextCard} className="px-6 py-2 bg-indigo-600 text-white rounded-full hover:bg-indigo-700 font-medium shadow-md">
+                            Next Card <i className="fas fa-arrow-right ml-2"></i>
+                        </button>
+                    </div>
+                    <p className="mt-4 text-gray-400 text-sm">Card {current + 1} of {flashcardsData.length}</p>
+                </div>
+            );
+        };
+
+        // 5. Guided Practice
+        const GuidedPractice = () => {
+            const [step, setStep] = useState(0);
+            const steps = [
+                { title: "The Problem", content: "A 1000 kg car accelerates forward. The engine provides a forward force of 3000 N. Air resistance and friction are 500 N. Find the acceleration." },
+                { title: "Step 1: Identify Forces", content: <div><p>Draw a Free Body Diagram (in your head):</p><ul className="list-disc ml-6 mt-2"><li><b>Forward Force (Engine)</b> = 3000 N</li><li><b>Backward Force (Friction)</b> = 500 N</li><li><b>Mass (m)</b> = 1000 kg</li></ul></div> },
+                { title: "Step 2: Calculate Net Force", content: <div><p>Net Force is the winner of the tug-of-war.</p><div className="bg-gray-100 p-3 mt-2 font-mono rounded">F_net = Forward - Backward</div><div className="font-mono mt-2">F_net = 3000 - 500 = 2500 N</div></div> },
+                { title: "Step 3: Apply Newton's 2nd Law", content: <div><p>Use the golden equation:</p><div className="font-mono text-xl mt-2 bg-yellow-50 p-2 inline-block">F_net = ma</div><p className="mt-2">Rearrange for a:</p><div className="font-mono">a = F_net / m</div></div> },
+                { title: "Step 4: Solve", content: <div><p>Plug in the numbers:</p><div className="font-mono text-xl mt-2">a = 2500 / 1000</div><div className="font-mono text-xl font-bold mt-2 text-indigo-600">a = 2.5 m/s²</div></div> }
+            ];
+
+            return (
+                <div className="bg-white p-8 rounded-2xl shadow-sm fade-in">
+                    <SectionTitle title="Guided Problem Solving" subtitle="Applying F = ma step-by-step" />
+                    <div className="max-w-2xl mx-auto">
+                        <div className="mb-8">
+                            <div className="flex justify-between items-center mb-4">
+                                {steps.map((_, i) => (
+                                    <div key={i} className={`h-2 flex-1 mx-1 rounded-full ${i <= step ? 'bg-indigo-500' : 'bg-gray-200'}`}></div>
+                                ))}
+                            </div>
+                            <div className="bg-indigo-50 p-8 rounded-xl min-h-[200px] flex flex-col justify-center border border-indigo-100">
+                                <h3 className="text-xl font-bold text-indigo-800 mb-4">{steps[step].title}</h3>
+                                <div className="text-lg text-gray-700">{steps[step].content}</div>
+                            </div>
+                        </div>
+                        <div className="flex justify-between">
+                            <button onClick={() => setStep(Math.max(0, step - 1))} disabled={step === 0} className="px-6 py-2 rounded-lg bg-gray-200 disabled:opacity-50 hover:bg-gray-300 font-medium">Back</button>
+                            <button onClick={() => setStep(Math.min(steps.length - 1, step + 1))} disabled={step === steps.length - 1} className="px-6 py-2 rounded-lg bg-indigo-600 text-white disabled:opacity-50 hover:bg-indigo-700 font-medium shadow-md">Next Step</button>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // 6. Visual Organiser - Free Body Diagram
+        const VisualOrganiser = () => {
+            const [scenario, setScenario] = useState('floor');
+
+            return (
+                <div className="bg-white p-8 rounded-2xl shadow-sm fade-in">
+                    <SectionTitle title="Free Body Diagram (FBD) Visualiser" subtitle="Visualize forces acting on an object" />
+                    <div className="max-w-4xl mx-auto">
+                        <div className="flex justify-center space-x-4 mb-6">
+                            <button onClick={() => setScenario('floor')} className={`px-4 py-2 rounded-full ${scenario === 'floor' ? 'bg-indigo-600 text-white' : 'bg-gray-200'}`}>Box on Floor</button>
+                            <button onClick={() => setScenario('fall')} className={`px-4 py-2 rounded-full ${scenario === 'fall' ? 'bg-indigo-600 text-white' : 'bg-gray-200'}`}>Falling Object</button>
+                        </div>
+                        
+                        <div className="bg-gray-50 p-6 rounded-xl border-2 border-dashed border-gray-300 text-center relative h-96 flex items-center justify-center">
+                            
+                            {/* SVG Visualization */}
+                            <svg viewBox="0 0 400 300" className="w-full h-full">
+                                {scenario === 'floor' && (
+                                    <g>
+                                        {/* Floor */}
+                                        <line x1="50" y1="250" x2="350" y2="250" stroke="#9ca3af" strokeWidth="4" />
+                                        {/* Box */}
+                                        <rect x="150" y="150" width="100" height="100" fill="#e0e7ff" stroke="#4338ca" strokeWidth="2" />
+                                        {/* Weight */}
+                                        <line x1="200" y1="200" x2="200" y2="280" stroke="red" strokeWidth="4" markerEnd="url(#arrowhead)" />
+                                        <text x="210" y="280" fill="red" fontSize="16" fontWeight="bold">W (Weight)</text>
+                                        {/* Normal Force */}
+                                        <line x1="200" y1="200" x2="200" y2="100" stroke="green" strokeWidth="4" markerEnd="url(#arrowhead)" />
+                                        <text x="210" y="100" fill="green" fontSize="16" fontWeight="bold">R (Normal)</text>
+                                        {/* Applied Force */}
+                                        <line x1="250" y1="200" x2="330" y2="200" stroke="blue" strokeWidth="4" markerEnd="url(#arrowhead)" />
+                                        <text x="330" y="190" fill="blue" fontSize="16" fontWeight="bold">Push</text>
+                                        {/* Friction */}
+                                        <line x1="150" y1="240" x2="100" y2="240" stroke="orange" strokeWidth="4" markerEnd="url(#arrowhead)" />
+                                        <text x="60" y="230" fill="orange" fontSize="16" fontWeight="bold">Friction</text>
+                                    </g>
+                                )}
+
+                                {scenario === 'fall' && (
+                                    <g>
+                                        {/* Ball */}
+                                        <circle cx="200" cy="150" r="30" fill="#e0e7ff" stroke="#4338ca" strokeWidth="2" />
+                                        {/* Weight */}
+                                        <line x1="200" y1="150" x2="200" y2="250" stroke="red" strokeWidth="4" markerEnd="url(#arrowhead)" />
+                                        <text x="210" y="250" fill="red" fontSize="16" fontWeight="bold">W (Weight)</text>
+                                        {/* Air Resistance */}
+                                        <line x1="200" y1="120" x2="200" y2="70" stroke="orange" strokeWidth="4" markerEnd="url(#arrowhead)" />
+                                        <text x="210" y="80" fill="orange" fontSize="16" fontWeight="bold">Air Resistance</text>
+                                        <text x="50" y="50" fill="gray" fontSize="14">If W > Air Resistance, it speeds up!</text>
+                                    </g>
+                                )}
+
+                                {/* Arrowhead Def */}
+                                <defs>
+                                    <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+                                        <polygon points="0 0, 10 3.5, 0 7" fill="currentColor" />
+                                    </marker>
+                                </defs>
+                            </svg>
+
+                        </div>
+                        <div className="mt-4 text-center text-gray-600">
+                            FBDs are the key! Always draw <b>Weight</b> straight down first.
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // 7. Interactive Game
+        const Game = () => {
+            const [score, setScore] = useState(0);
+            const [qIndex, setQIndex] = useState(0);
+            const [feedback, setFeedback] = useState("");
+            
+            const scenarios = [
+                { text: "A rocket launching into space.", answer: "3rd Law", options: ["1st Law", "2nd Law", "3rd Law"] },
+                { text: "A passenger flies forward when car brakes.", answer: "1st Law", options: ["1st Law", "2nd Law", "3rd Law"] },
+                { text: "Pushing a truck is harder than a bike.", answer: "2nd Law", options: ["1st Law", "2nd Law", "3rd Law"] },
+                { text: "A book sitting still on a table.", answer: "1st Law", options: ["1st Law", "2nd Law", "3rd Law"] },
+                { text: "Recoil of a gun when fired.", answer: "3rd Law", options: ["1st Law", "2nd Law", "3rd Law"] }
+            ];
+
+            const handleGuess = (opt) => {
+                if (opt === scenarios[qIndex].answer) {
+                    setScore(score + 1);
+                    setFeedback("Correct! 🎉");
+                } else {
+                    setFeedback("Oops! Try again.");
+                }
+                setTimeout(() => {
+                    setFeedback("");
+                    setQIndex((qIndex + 1) % scenarios.length);
+                }, 1500);
+            };
+
+            return (
+                <div className="bg-white p-8 rounded-2xl shadow-sm fade-in text-center">
+                    <SectionTitle title="Law Master Game" subtitle="Which of Newton's Laws applies here?" />
+                    <div className="max-w-xl mx-auto bg-gray-900 text-white p-8 rounded-xl shadow-xl">
+                        <div className="text-right mb-4 text-yellow-400 font-mono">Score: {score}</div>
+                        <div className="text-4xl mb-6">⚖️</div>
+                        <h3 className="text-xl font-bold mb-6">"{scenarios[qIndex].text}"</h3>
+                        <p className="mb-4 text-gray-400">Which Law explains this best?</p>
+                        <div className="grid gap-4">
+                            {scenarios[qIndex].options.map((opt, i) => (
+                                <button key={i} onClick={() => handleGuess(opt)} className="bg-indigo-600 hover:bg-indigo-500 py-3 rounded-lg font-bold transition-colors shadow-lg">
+                                    {opt}
+                                </button>
+                            ))}
+                        </div>
+                        {feedback && <div className="mt-4 text-xl font-bold text-yellow-300 animate-pulse">{feedback}</div>}
+                    </div>
+                </div>
+            );
+        };
+
+        // 8, 9, 10. Quiz Component
+        const Quiz = ({ level, questions }) => {
+            const [answers, setAnswers] = useState({});
+            const [showHint, setShowHint] = useState({});
+
+            const handleAnswer = (qIdx, optIdx) => {
+                setAnswers({ ...answers, [qIdx]: optIdx });
+            };
+
+            const toggleHint = (qIdx) => {
+                setShowHint({ ...showHint, [qIdx]: !showHint[qIdx] });
+            };
+
+            const score = Object.keys(answers).reduce((acc, key) => {
+                return acc + (answers[key] === questions[key].a ? 1 : 0);
+            }, 0);
+
+            return (
+                <div className="bg-white p-8 rounded-2xl shadow-sm fade-in">
+                    <SectionTitle title={`Quiz: ${level} Level`} subtitle={`Test your knowledge - Score: ${score}/${questions.length}`} />
+                    <div className="space-y-8 max-w-3xl mx-auto">
+                        {questions.map((q, idx) => (
+                            <div key={idx} className="border-b pb-6 last:border-0">
+                                <div className="flex justify-between items-start mb-3">
+                                    <h3 className="font-semibold text-lg text-gray-800"><span className="text-indigo-500 mr-2">{idx + 1}.</span> {q.q}</h3>
+                                    <button onClick={() => toggleHint(idx)} className="text-yellow-600 text-sm hover:underline"><i className="far fa-lightbulb"></i> Hint</button>
+                                </div>
+                                {showHint[idx] && <div className="mb-3 text-sm bg-yellow-50 text-yellow-800 p-2 rounded">💡 {q.hint}</div>}
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    {q.options.map((opt, optIdx) => (
+                                        <button
+                                            key={optIdx}
+                                            onClick={() => handleAnswer(idx, optIdx)}
+                                            className={`py-2 px-4 rounded-lg text-left transition-colors border ${
+                                                answers[idx] === optIdx
+                                                    ? (optIdx === q.a ? 'bg-green-100 border-green-500 text-green-800' : 'bg-red-100 border-red-500 text-red-800')
+                                                    : 'hover:bg-gray-50 border-gray-200'
+                                            }`}
+                                        >
+                                            {opt}
+                                            {answers[idx] === optIdx && (optIdx === q.a ? <i className="fas fa-check float-right mt-1"></i> : <i className="fas fa-times float-right mt-1"></i>)}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            );
+        };
+
+        // 11. Checklist
+        const Checklist = () => {
+            return (
+                <div className="bg-white p-8 rounded-2xl shadow-sm fade-in">
+                    <SectionTitle title="Self-Evaluation" subtitle="Check off what you have mastered" />
+                    <div className="space-y-4 max-w-2xl mx-auto">
+                        {[
+                            "I can state Newton's First, Second, and Third Laws.",
+                            "I know the difference between Mass and Weight.",
+                            "I can calculate Net Force from a Free Body Diagram.",
+                            "I can use F = ma to solve for acceleration.",
+                            "I can explain why action and reaction forces don't cancel.",
+                            "I understand that friction opposes the relative motion."
+                        ].map((item, i) => (
+                            <label key={i} className="flex items-center space-x-3 p-4 border rounded-xl hover:bg-gray-50 cursor-pointer">
+                                <input type="checkbox" className="w-6 h-6 text-indigo-600 rounded focus:ring-indigo-500" />
+                                <span className="text-lg text-gray-700">{item}</span>
+                            </label>
+                        ))}
+                    </div>
+                    <div className="mt-8 p-6 bg-indigo-50 rounded-xl text-center">
+                        <p className="text-indigo-800 font-semibold">"If I have seen further, it is by standing on the shoulders of giants."</p>
+                        <p className="text-indigo-600 text-sm mt-2">- Isaac Newton</p>
+                    </div>
+                </div>
+            );
+        };
+
+        // Main App Component
+        const App = () => {
+            const [activeTab, setActiveTab] = useState('objectives');
+
+            const renderContent = () => {
+                switch(activeTab) {
+                    case 'objectives': return <Objectives />;
+                    case 'bigpicture': return <BigPicture />;
+                    case 'studyguide': return <StudyGuide />;
+                    case 'flashcards': return <Flashcards />;
+                    case 'practice': return <GuidedPractice />;
+                    case 'visuals': return <VisualOrganiser />;
+                    case 'game': return <Game />;
+                    case 'quiz_basic': return <Quiz level="Basic" questions={quizQuestions.basic} />;
+                    case 'quiz_inter': return <Quiz level="Intermediate" questions={quizQuestions.intermediate} />;
+                    case 'quiz_adv': return <Quiz level="Advanced" questions={quizQuestions.advanced} />;
+                    case 'checklist': return <Checklist />;
+                    default: return <Objectives />;
+                }
+            };
+
+            return (
+                <div className="min-h-screen pb-12">
+                    <header className="bg-white shadow-sm border-b sticky top-0 z-50">
+                        <div className="container mx-auto px-4 py-4 flex justify-between items-center">
+                            <h1 className="text-2xl font-bold text-indigo-600"><i className="fas fa-atom mr-2"></i>Physics Coach</h1>
+                            <div className="text-sm text-gray-500 font-medium">Chapter 3: Force & Motion (I)</div>
+                        </div>
+                    </header>
+                    
+                    <main className="container mx-auto px-4 py-8 flex flex-col md:flex-row gap-8">
+                        {/* Sidebar Navigation */}
+                        <nav className="md:w-64 flex-shrink-0">
+                            <div className="sticky top-24">
+                                <p className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3 px-4">Start Here</p>
+                                <TabButton active={activeTab === 'objectives'} onClick={() => setActiveTab('objectives')} icon="fa-bullseye" label="Objectives" />
+                                <TabButton active={activeTab === 'bigpicture'} onClick={() => setActiveTab('bigpicture')} icon="fa-map" label="Big Picture" />
+                                
+                                <p className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3 px-4 mt-6">Learn</p>
+                                <TabButton active={activeTab === 'studyguide'} onClick={() => setActiveTab('studyguide')} icon="fa-book-open" label="Study Guide" />
+                                <TabButton active={activeTab === 'flashcards'} onClick={() => setActiveTab('flashcards')} icon="fa-clone" label="Flashcards" />
+                                <TabButton active={activeTab === 'visuals'} onClick={() => setActiveTab('visuals')} icon="fa-pencil-ruler" label="FBD Visuals" />
+
+                                <p className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3 px-4 mt-6">Practice</p>
+                                <TabButton active={activeTab === 'practice'} onClick={() => setActiveTab('practice')} icon="fa-chalkboard-teacher" label="Guided Practice" />
+                                <TabButton active={activeTab === 'game'} onClick={() => setActiveTab('game')} icon="fa-gamepad" label="Law Game" />
+                                
+                                <p className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3 px-4 mt-6">Test</p>
+                                <TabButton active={activeTab === 'quiz_basic'} onClick={() => setActiveTab('quiz_basic')} icon="fa-star-half-alt" label="Quiz: Basic" />
+                                <TabButton active={activeTab === 'quiz_inter'} onClick={() => setActiveTab('quiz_inter')} icon="fa-star" label="Quiz: Level 2" />
+                                <TabButton active={activeTab === 'quiz_adv'} onClick={() => setActiveTab('quiz_adv')} icon="fa-medal" label="Quiz: Advanced" />
+                                <TabButton active={activeTab === 'checklist'} onClick={() => setActiveTab('checklist')} icon="fa-check-double" label="Checklist" />
+                            </div>
+                        </nav>
+
+                        {/* Main Content Area */}
+                        <div className="flex-grow">
+                            {renderContent()}
+                        </div>
+                    </main>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>

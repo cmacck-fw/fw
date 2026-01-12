@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Physics Learning Hub: Projectile Motion</title>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f0f9ff; }
+        .card-flip { perspective: 1000px; }
+        .card-inner { position: relative; width: 100%; height: 100%; transition: transform 0.6s; transform-style: preserve-3d; }
+        .card-front, .card-back { position: absolute; width: 100%; height: 100%; backface-visibility: hidden; display: flex; align-items: center; justify-content: center; border-radius: 0.5rem; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); }
+        .card-back { transform: rotateY(180deg); background-color: #dbeafe; }
+        .flipped { transform: rotateY(180deg); }
+        .fade-in { animation: fadeIn 0.5s; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // --- Data ---
+
+        const objectives = {
+            week1: [
+                "Understand that horizontal and vertical motions are independent.",
+                "Explain that horizontal velocity (vx) is constant (ax = 0).",
+                "Explain that vertical motion is free fall (ay = g downwards).",
+                "Describe the trajectory as a parabola.",
+                "Solve problems for objects projected horizontally."
+            ],
+            week2: [
+                "Resolve initial velocity u into horizontal (u cos θ) and vertical (u sin θ) components.",
+                "Calculate Time of Flight (determined by vertical motion).",
+                "Calculate Maximum Height (when vy = 0).",
+                "Calculate Range (Horizontal distance = vx × t).",
+                "Apply Conservation of Energy to projectile problems."
+            ]
+        };
+
+        const flashcardsData = [
+            { front: "Projectile", back: "An object moving freely under gravity alone (no engine, no air resistance)." },
+            { front: "Trajectory", back: "The path followed by a projectile. It is a Parabola." },
+            { front: "Independence of Motion", back: "Horizontal motion does NOT affect vertical motion, and vice versa." },
+            { front: "Horizontal Acceleration (ax)", back: "Zero. (Assuming no air resistance)." },
+            { front: "Vertical Acceleration (ay)", back: "g (9.81 m/s²) downwards." },
+            { front: "Velocity at Max Height", back: "Vertical velocity (vy) is 0. Horizontal velocity (vx) is non-zero (constant)." },
+            { front: "Range (R)", back: "The total horizontal distance covered. R = vx × total time." },
+            { front: "Time of Flight", back: "Total time in the air. Determine this using vertical motion equations." },
+            { front: "Launch Angle for Max Range", back: "45° (assuming start and end heights are equal)." },
+            { front: "Monkey & Hunter", back: "Bullet hits monkey because both fall vertically at the same rate (g)." }
+        ];
+
+        const quizQuestions = {
+            basic: [
+                { q: "What is the horizontal acceleration of a projectile?", options: ["9.81 m/s²", "0 m/s²", "Depends on mass", "Increasing"], a: 1, hint: "Gravity only acts downwards." },
+                { q: "What is the shape of the path of a projectile?", options: ["Circle", "Straight Line", "Parabola", "Hyperbola"], a: 2, hint: "Curved path due to gravity." },
+                { q: "At the very top of the path, the vertical velocity is...", options: ["Maximum", "Minimum", "Zero", "9.81 m/s"], a: 2, hint: "It stops going up for an instant." },
+                { q: "At the very top of the path, the acceleration is...", options: ["Zero", "9.81 m/s² Down", "Horizontal", "Upwards"], a: 1, hint: "Gravity never turns off." },
+                { q: "Which angle gives the maximum range?", options: ["30°", "45°", "60°", "90°"], a: 1, hint: "Halfway between vertical and horizontal." },
+                { q: "If you drop a ball and fire one horizontally, which hits the ground first?", options: ["Dropped one", "Fired one", "Same time", "Depends on speed"], a: 2, hint: "Vertical motion is independent of horizontal speed." },
+                { q: "Horizontal velocity component (vx) is...", options: ["Constant", "Increasing", "Decreasing", "Zero"], a: 0, hint: "No horizontal forces." },
+                { q: "Vertical velocity component (vy) is...", options: ["Constant", "Changing at rate g", "Zero", "Always positive"], a: 1, hint: "Affected by gravity." },
+                { q: "Equation for horizontal distance?", options: ["s = ut + 1/2at²", "s = vt", "v² = u² + 2as"], a: 1, hint: "Since a=0, it's just speed × time." },
+                { q: "Does mass affect the trajectory (ignoring air)?", options: ["Yes, heavy falls faster", "No", "Yes, light flies further"], a: 1, hint: "Galileo proved this." }
+            ],
+            intermediate: [
+                { q: "A ball is thrown at 10 m/s at 30° to horizontal. What is ux?", options: ["10 m/s", "5 m/s", "8.66 m/s", "0"], a: 2, hint: "10 cos 30°." },
+                { q: "In Q1, what is uy?", options: ["10 m/s", "5 m/s", "8.66 m/s", "0"], a: 1, hint: "10 sin 30°." },
+                { q: "Time to reach max height if uy = 20 m/s (g=10)?", options: ["1 s", "2 s", "4 s", "0.5 s"], a: 1, hint: "v = u + at -> 0 = 20 - 10t." },
+                { q: "Total time of flight in Q3 (landing at same level)?", options: ["2 s", "4 s", "8 s", "1 s"], a: 1, hint: "Up time = Down time. Total = 2 × 2." },
+                { q: "A stone is thrown horizontally at 15 m/s from a 20m cliff. Time to hit water? (g=10)", options: ["1 s", "2 s", "3 s", "4 s"], a: 1, hint: "s = 1/2 gt² -> 20 = 5t²." },
+                { q: "In Q5, how far from the base does it land?", options: ["15 m", "30 m", "45 m", "20 m"], a: 1, hint: "Range = vx × t = 15 × 2." },
+                { q: "The speed at the top of the trajectory is...", options: ["0", "ux", "uy", "u"], a: 1, hint: "Only the horizontal component remains." },
+                { q: "The angle of projection for same range as 30° is...", options: ["45°", "60°", "75°", "15°"], a: 1, hint: "Angles adding to 90° have the same range." },
+                { q: "Monkey & Hunter: If the monkey drops when gun fires, where to aim?", options: ["Above monkey", "Below monkey", "Directly at monkey"], a: 2, hint: "Gravity affects both bullet and monkey equally." },
+                { q: "Which energy is minimum at the top?", options: ["Total", "Potential", "Kinetic", "None"], a: 2, hint: "Speed is lowest at the top." }
+            ],
+            advanced: [
+                { q: "Projectile lands at level lower than launch. Time of flight is...", options: ["Same as level ground", "Less", "More", "Zero"], a: 2, hint: "It falls further than it rose." },
+                { q: "Equation of trajectory (y vs x) is...", options: ["Linear", "Quadratic", "Cubic", "Exponential"], a: 1, hint: "Parabola means y ∝ x²." },
+                { q: "If air resistance is considered, the path is...", options: ["Same", "Higher", "Shorter range & non-parabolic", "Longer range"], a: 2, hint: "Drag slows it down continuously." },
+                { q: "Ball A thrown up, Ball B thrown down with same speed. Speeds on impact?", options: ["A > B", "B > A", "A = B", "Depends on mass"], a: 2, hint: "Conservation of Energy. Same start KE & PE." },
+                { q: "A plane flying horizontally drops a bomb. Pilot sees it fall...", options: ["Behind plane", "Directly below plane", "Ahead of plane", "In a curve"], a: 1, hint: "Plane and bomb have same horizontal velocity." },
+                { q: "Max range R = u²/g. This occurs at...", options: ["30°", "45°", "60°", "0°"], a: 1, hint: "sin(2θ) is max at 90° -> 2θ=90 -> θ=45." },
+                { q: "Velocity vector is tangent to...", options: ["The ground", "The trajectory", "The acceleration", "The vertical"], a: 1, hint: "Velocity is always the direction of motion." },
+                { q: "Change in momentum for full flight (level ground)?", options: ["0", "2mu sin θ", "2mu cos θ", "mu"], a: 1, hint: "Horizontal p const. Vertical goes mu_y to -mu_y. Change = 2mu_y." },
+                { q: "Does the range depend on g?", options: ["Yes, R ∝ g", "Yes, R ∝ 1/g", "No", "Only on Moon"], a: 1, hint: "Lower gravity means longer flight time = longer range." },
+                { q: "Bullet fired at 45°. At top, acceleration is...", options: ["0", "g downwards", "g at 45°", "0.7g"], a: 1, hint: "Gravity is always g downwards." }
+            ]
+        };
+
+        // --- Components ---
+
+        const TabButton = ({ active, onClick, icon, label }) => (
+            <button
+                onClick={onClick}
+                className={`flex items-center space-x-2 px-4 py-3 rounded-lg transition-all duration-200 w-full md:w-auto mb-2 md:mb-0 ${
+                    active ? 'bg-purple-600 text-white shadow-lg transform scale-105' : 'bg-white text-gray-600 hover:bg-purple-50'
+                }`}
+            >
+                <i className={`fas ${icon}`}></i>
+                <span>{label}</span>
+            </button>
+        );
+
+        const SectionTitle = ({ title, subtitle }) => (
+            <div className="mb-6 border-b pb-4">
+                <h2 className="text-3xl font-bold text-gray-800">{title}</h2>
+                <p className="text-gray-500 mt-1">{subtitle}</p>
+            </div>
+        );
+
+        // 1. Objectives
+        const Objectives = () => {
+            return (
+                <div className="bg-white p-8 rounded-2xl shadow-sm fade-in">
+                    <SectionTitle title="Chapter 8 Objectives" subtitle="Understanding Motion in 2 Dimensions" />
+                    <div className="grid md:grid-cols-2 gap-8">
+                        <div className="bg-blue-50 p-6 rounded-xl border border-blue-100">
+                            <h3 className="font-bold text-xl text-blue-800 mb-4"><i className="fas fa-cube mr-2"></i>Week 1: Basics & Horizontal Launch</h3>
+                            <ul className="space-y-3">
+                                {objectives.week1.map((obj, i) => (
+                                    <li key={i} className="flex items-start">
+                                        <input type="checkbox" className="mt-1.5 mr-3 h-4 w-4 text-blue-600 rounded" />
+                                        <span className="text-gray-700">{obj}</span>
+                                    </li>
+                                ))}
+                            </ul>
+                        </div>
+                        <div className="bg-purple-50 p-6 rounded-xl border border-purple-100">
+                            <h3 className="font-bold text-xl text-purple-800 mb-4"><i className="fas fa-rocket mr-2"></i>Week 2: Angled Launch & Analysis</h3>
+                            <ul className="space-y-3">
+                                {objectives.week2.map((obj, i) => (
+                                    <li key={i} className="flex items-start">
+                                        <input type="checkbox" className="mt-1.5 mr-3 h-4 w-4 text-purple-600 rounded" />
+                                        <span className="text-gray-700">{obj}</span>
+                                    </li>
+                                ))}
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // 2. Big Picture
+        const BigPicture = () => (
+            <div className="bg-white p-8 rounded-2xl shadow-sm fade-in text-center">
+                <SectionTitle title="The Big Picture" subtitle="Extending Kinematics to 2D" />
+                <div className="max-w-4xl mx-auto mt-8">
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-center">
+                        <div className="p-4 bg-gray-100 rounded-lg border-2 border-dashed border-gray-300 opacity-70">
+                            <div className="font-bold text-gray-500">Chapter 2</div>
+                            <div className="text-xl font-bold text-gray-800">1D Motion</div>
+                            <p className="text-sm mt-2">v = u + at</p>
+                            <p className="text-xs text-gray-500">Straight lines only</p>
+                        </div>
+
+                        <div className="text-4xl text-purple-500 animate-pulse"><i className="fas fa-arrow-right transform rotate-90 md:rotate-0"></i></div>
+
+                        <div className="p-6 bg-purple-100 rounded-xl border-2 border-purple-500 shadow-lg transform scale-105">
+                            <div className="font-bold text-purple-600">Chapter 8 (Current)</div>
+                            <div className="text-2xl font-bold text-purple-900">Projectile Motion</div>
+                            <p className="text-sm mt-2">2D Motion</p>
+                            <div className="mt-3 bg-white p-2 rounded text-purple-800 font-mono text-sm">
+                                x: constant v<br/>y: constant a (g)
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div className="mt-10 bg-yellow-50 p-6 rounded-lg border border-yellow-200 text-left">
+                        <h4 className="font-bold text-yellow-800 mb-2">The Secret to Chapter 8</h4>
+                        <p className="text-gray-700 mb-2">The most important rule: <b>Horizontal and Vertical motions are INDEPENDENT.</b></p>
+                        <p className="text-gray-700">You solve two separate easy problems at the same time:</p>
+                        <ul className="list-disc ml-6 mt-2 text-gray-600">
+                            <li><b>X-axis:</b> Speed is constant (Distance = speed × time).</li>
+                            <li><b>Y-axis:</b> Free fall under gravity (use suvat equations).</li>
+                            <li><b>The Link:</b> Time (t) is the same for both!</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        );
+
+        // 3. Projectile Simulator (Fixed: Refs + Syntax Correction)
+        const ProjectileLab = () => {
+            const [angle, setAngle] = useState(45);
+            const [speed, setSpeed] = useState(50);
+            const [isRunning, setIsRunning] = useState(false);
+            const [liveData, setLiveData] = useState({ t: 0, x: 0, y: 0 });
+            const [path, setPath] = useState([]);
+            
+            // Use refs to store current simulation parameters to avoid stale closures in animation loop
+            const paramsRef = useRef({ angle: 45, speed: 50 });
+            const requestRef = useRef();
+            const startTimeRef = useRef(0);
+            const g = 9.81;
+
+            // Update refs when state changes
+            useEffect(() => {
+                paramsRef.current = { angle, speed };
+            }, [angle, speed]);
+
+            const reset = () => {
+                setIsRunning(false);
+                setLiveData({ t: 0, x: 0, y: 0 });
+                setPath([]);
+                if (requestRef.current) cancelAnimationFrame(requestRef.current);
+            };
+
+            const launch = () => {
+                if (isRunning) return;
+                setPath([]); 
+                setIsRunning(true);
+                // Set start time slightly in the past to ensure first frame has positive elapsed time
+                startTimeRef.current = performance.now() - 16; 
+                requestRef.current = requestAnimationFrame(animate);
+            };
+
+            const animate = (time) => {
+                // Ensure elapsed time is non-negative
+                const elapsed = Math.max(0, (time - startTimeRef.current) / 1000); 
+                const simTime = elapsed * 3; // 3x speed multiplier
+                
+                // Read from ref to get latest values
+                const currentAngle = paramsRef.current.angle;
+                const currentSpeed = paramsRef.current.speed;
+
+                const rad = currentAngle * Math.PI / 180;
+                const ux = currentSpeed * Math.cos(rad);
+                const uy = currentSpeed * Math.sin(rad);
+                
+                const x = ux * simTime;
+                const y = (uy * simTime) - (0.5 * g * simTime * simTime);
+
+                if (y < 0 && simTime > 0.1) { // Stop only if we've actually started moving
+                    setIsRunning(false);
+                    // Snap to ground
+                    const finalTime = (2 * uy) / g;
+                    const finalX = ux * finalTime;
+                    setLiveData({ t: finalTime, x: finalX, y: 0 });
+                    setPath(prev => [...prev, { x: finalX, y: 0 }]);
+                    return; 
+                }
+                
+                // Corrected object syntax here!
+                setLiveData({ t: simTime, x, y: Math.max(0, y) }); 
+                // Add path point
+                setPath(prev => [...prev, { x, y: Math.max(0, y) }]);
+                
+                requestRef.current = requestAnimationFrame(animate);
+            };
+            
+            useEffect(() => {
+                return () => cancelAnimationFrame(requestRef.current);
+            }, []);
+
+            // Visual Scaling
+            const scale = 3; // pixels per meter
+
+            return (
+                <div className="bg-white p-8 rounded-2xl shadow-sm fade-in">
+                    <SectionTitle title="Projectile Lab" subtitle="Launch the cannon!" />
+                    
+                    <div className="grid md:grid-cols-3 gap-8">
+                        {/* Controls */}
+                        <div className="bg-gray-50 p-6 rounded-xl space-y-6 col-span-1">
+                            <div>
+                                <label className="block text-sm font-bold text-gray-700 mb-1">Launch Angle: {angle}°</label>
+                                <input type="range" min="0" max="90" value={angle} onChange={e=>setAngle(Number(e.target.value))} disabled={isRunning} className="w-full h-2 bg-gray-300 rounded-lg appearance-none cursor-pointer" />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-bold text-gray-700 mb-1">Initial Speed: {speed} m/s</label>
+                                <input type="range" min="10" max="100" value={speed} onChange={e=>setSpeed(Number(e.target.value))} disabled={isRunning} className="w-full h-2 bg-gray-300 rounded-lg appearance-none cursor-pointer" />
+                            </div>
+
+                            <div className="flex space-x-2">
+                                <button onClick={launch} disabled={isRunning} className="flex-1 bg-purple-600 text-white py-2 rounded-lg font-bold hover:bg-purple-700 disabled:opacity-50">Fire!</button>
+                                <button onClick={reset} className="flex-1 bg-gray-200 text-gray-700 py-2 rounded-lg font-bold hover:bg-gray-300">Reset</button>
+                            </div>
+
+                            <div className="bg-white p-3 rounded border text-sm space-y-1 font-mono">
+                                <p>Time: {liveData.t.toFixed(2)} s</p>
+                                <p>Range: {liveData.x.toFixed(1)} m</p>
+                                <p>Height: {liveData.y.toFixed(1)} m</p>
+                            </div>
+                        </div>
+
+                        {/* Visualization */}
+                        <div className="col-span-2 bg-sky-100 rounded-xl border-2 border-sky-300 relative h-80 overflow-hidden">
+                            {/* Ground */}
+                            <div className="absolute bottom-0 w-full h-4 bg-green-600 z-10"></div>
+                            
+                            {/* Cannon */}
+                            <div className="absolute bottom-4 left-4 w-4 h-4 bg-gray-800 rounded-full z-20"></div>
+                            
+                            {/* Path Trace */}
+                            <svg className="absolute top-0 left-0 w-full h-full pointer-events-none z-0">
+                                {path.map((p, i) => (
+                                    // Only draw every 3rd point to save DOM nodes
+                                    i % 3 === 0 && <circle key={i} cx={20 + p.x * scale} cy={320 - 16 - p.y * scale} r="1.5" fill="rgba(100, 100, 100, 0.4)" />
+                                ))}
+                            </svg>
+
+                            {/* Current Ball */}
+                            <div 
+                                className="absolute w-3 h-3 bg-red-500 rounded-full border border-black z-20 shadow-sm"
+                                style={{ 
+                                    left: `${20 + liveData.x * scale}px`, 
+                                    bottom: `${16 + liveData.y * scale}px`,
+                                    transform: 'translate(-50%, 50%)'
+                                }}
+                            ></div>
+                            
+                            <div className="absolute top-2 right-2 text-xs text-gray-500 bg-white/50 p-1 rounded">Scale: 1m = 3px</div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // 4. Monkey & Hunter (Fixed Physics and Time Sync)
+        const MonkeyHunter = () => {
+            const [isFired, setIsFired] = useState(false);
+            const [hit, setHit] = useState(false);
+            const [pos, setPos] = useState({ bx: 0, by: 0, my: 0 }); // Bullet x,y and Monkey y
+            
+            const requestRef = useRef();
+            const startTimeRef = useRef(0);
+            
+            // Setup constants
+            const hunterX = 0;
+            const hunterY = 0;
+            const monkeyX = 300; // pixels
+            const monkeyH = 200; // pixels
+            const speed = 150; // pixels per second
+            const g = 150; // gravity pixels/s^2 (scaled for viz)
+
+            // Aiming
+            const angle = Math.atan2(monkeyH, monkeyX); // Aim exactly at monkey
+            const ux = speed * Math.cos(angle);
+            const uy = speed * Math.sin(angle);
+
+            const fire = () => {
+                if (isFired) return;
+                setIsFired(true);
+                setHit(false);
+                setPos({ bx: 0, by: 0, my: monkeyH });
+                // Prevent negative time glitch
+                startTimeRef.current = performance.now() - 16;
+                requestRef.current = requestAnimationFrame(animate);
+            };
+
+            const reset = () => {
+                setIsFired(false);
+                setHit(false);
+                setPos({ bx: 0, by: 0, my: monkeyH });
+                if (requestRef.current) cancelAnimationFrame(requestRef.current);
+            };
+
+            const animate = (time) => {
+                const t = Math.max(0, (time - startTimeRef.current) / 1000);
+                
+                // Physics Equations
+                const bx = ux * t;
+                const by = (uy * t) - (0.5 * g * t * t);
+                const my = monkeyH - (0.5 * g * t * t); // Monkey drops freely
+
+                setPos({ bx, by, my });
+
+                // Check collision or out of bounds
+                const dist = Math.sqrt((bx - monkeyX)**2 + (by - my)**2);
+                
+                if (dist < 15) { // Hit!
+                    setHit(true);
+                    cancelAnimationFrame(requestRef.current);
+                } else if (bx > monkeyX + 20 || by < -50 || my < -50) {
+                    cancelAnimationFrame(requestRef.current);
+                } else {
+                    requestRef.current = requestAnimationFrame(animate);
+                }
+            };
+
+            useEffect(() => {
+                return () => cancelAnimationFrame(requestRef.current);
+            }, []);
+
+            return (
+                <div className="bg-white p-8 rounded-2xl shadow-sm fade-in">
+                    <SectionTitle title="The Monkey & The Hunter" subtitle="Physics Proof: Gravity acts equally on both!" />
+                    
+                    <div className="flex flex-col items-center">
+                        <div className="relative w-full max-w-2xl h-80 bg-gray-50 border border-gray-200 rounded-xl overflow-hidden mb-6">
+                            
+                            {/* Hunter/Gun */}
+                            <div className="absolute bottom-4 left-4 text-3xl z-10">🔫</div>
+                            
+                            {/* Aim Line (Dashed) */}
+                            {!isFired && (
+                                <svg className="absolute w-full h-full pointer-events-none">
+                                    <line x1="40" y1="290" x2={40 + monkeyX} y2={320 - 40 - monkeyH} stroke="red" strokeWidth="2" strokeDasharray="5,5" opacity="0.3" />
+                                </svg>
+                            )}
+
+                            {/* Monkey */}
+                            <div 
+                                className="absolute text-4xl"
+                                style={{ 
+                                    left: `${40 + monkeyX}px`, 
+                                    bottom: `${40 + pos.my}px`,
+                                    transform: 'translate(-50%, 50%)',
+                                    transition: 'none' // Disable CSS transition for physics loop
+                                }}
+                            >
+                                {hit ? "💥" : "🐒"}
+                            </div>
+
+                            {/* Bullet */}
+                            {isFired && (
+                                <div 
+                                    className="absolute w-3 h-3 bg-black rounded-full"
+                                    style={{ 
+                                        left: `${40 + pos.bx}px`, 
+                                        bottom: `${40 + pos.by}px`,
+                                        transform: 'translate(-50%, 50%)' 
+                                    }}
+                                ></div>
+                            )}
+                            
+                            {/* Explanation Overlay */}
+                            {hit && (
+                                <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-white/95 p-4 rounded-xl shadow-lg text-center border-2 border-green-500">
+                                    <p className="font-bold text-2xl text-green-600 mb-2">TARGET HIT!</p>
+                                    <p className="text-sm text-gray-600">The bullet fell below the aim line due to gravity.</p>
+                                    <p className="text-sm text-gray-600">The monkey fell the <b>exact same distance</b>.</p>
+                                </div>
+                            )}
+                        </div>
+
+                        <div className="flex space-x-4">
+                            <button onClick={fire} disabled={isFired} className="px-8 py-3 bg-red-600 text-white rounded-lg font-bold hover:bg-red-700 disabled:opacity-50 shadow-lg">
+                                {isFired ? "Fired!" : "Fire!"}
+                            </button>
+                            <button onClick={reset} className="px-8 py-3 bg-gray-200 text-gray-700 rounded-lg font-bold hover:bg-gray-300">
+                                Reset
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // 5. Guided Practice
+        const GuidedPractice = () => {
+            const [step, setStep] = useState(0);
+            const steps = [
+                { title: "The Problem", content: "A ball is kicked at 20 m/s at an angle of 30° to the horizontal. Find (a) Time of flight and (b) Range. (g=10)" },
+                { title: "Step 1: Resolve Velocity", content: <div><p>Break <b>u = 20 m/s</b> into components:</p><ul className="list-disc ml-6 mt-2"><li><b>Horizontal (ux):</b> 20 cos 30° = <b>17.32 m/s</b></li><li><b>Vertical (uy):</b> 20 sin 30° = <b>10 m/s</b></li></ul></div> },
+                { title: "Step 2: Find Time to Top", content: <div><p>At max height, vertical velocity vy = 0.</p><p>Use vertical equation: <b>v = u + at</b></p><div className="bg-gray-100 p-3 mt-2 font-mono rounded">0 = 10 + (-10)t</div><p className="mt-2">10t = 10 -> <b>t = 1 s</b> (to reach top)</p></div> },
+                { title: "Step 3: Total Time of Flight", content: <div><p>If it takes 1s to go up, it takes 1s to come down.</p><div className="font-bold text-purple-600 mt-2">Total Time = 2 s</div></div> },
+                { title: "Step 4: Find Range", content: <div><p>Range is horizontal distance.</p><p><b>x = ux × Total Time</b></p><div className="bg-gray-100 p-3 mt-2 font-mono rounded">Range = 17.32 × 2</div><div className="font-mono mt-2 text-xl font-bold text-purple-600">Range = 34.64 m</div></div> }
+            ];
+
+            return (
+                <div className="bg-white p-8 rounded-2xl shadow-sm fade-in">
+                    <SectionTitle title="Guided Problem Solving" subtitle="Breaking down 2D Motion" />
+                    <div className="max-w-2xl mx-auto">
+                        <div className="mb-8">
+                            <div className="flex justify-between items-center mb-4">
+                                {steps.map((_, i) => (
+                                    <div key={i} className={`h-2 flex-1 mx-1 rounded-full ${i <= step ? 'bg-purple-500' : 'bg-gray-200'}`}></div>
+                                ))}
+                            </div>
+                            <div className="bg-purple-50 p-8 rounded-xl min-h-[200px] flex flex-col justify-center border border-purple-100">
+                                <h3 className="text-xl font-bold text-purple-800 mb-4">{steps[step].title}</h3>
+                                <div className="text-lg text-gray-700">{steps[step].content}</div>
+                            </div>
+                        </div>
+                        <div className="flex justify-between">
+                            <button onClick={() => setStep(Math.max(0, step - 1))} disabled={step === 0} className="px-6 py-2 rounded-lg bg-gray-200 disabled:opacity-50 hover:bg-gray-300 font-medium">Back</button>
+                            <button onClick={() => setStep(Math.min(steps.length - 1, step + 1))} disabled={step === steps.length - 1} className="px-6 py-2 rounded-lg bg-purple-600 text-white disabled:opacity-50 hover:bg-purple-700 font-medium shadow-md">Next Step</button>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // 6. Flashcards
+        const Flashcards = () => {
+            const [current, setCurrent] = useState(0);
+            const [isFlipped, setIsFlipped] = useState(false);
+
+            const nextCard = () => {
+                setIsFlipped(false);
+                setTimeout(() => setCurrent((current + 1) % flashcardsData.length), 300);
+            };
+
+            return (
+                <div className="bg-white p-8 rounded-2xl shadow-sm fade-in flex flex-col items-center">
+                    <SectionTitle title="Concept Flashcards" subtitle="Vocabulary of Projectiles" />
+                    <div className="relative w-80 h-48 cursor-pointer card-flip" onClick={() => setIsFlipped(!isFlipped)}>
+                        <div className={`card-inner ${isFlipped ? 'flipped' : ''}`}>
+                            <div className="card-front bg-gradient-to-br from-purple-500 to-indigo-600 text-white text-2xl font-bold rounded-xl border-2 border-purple-600 shadow-xl">
+                                {flashcardsData[current].front}
+                            </div>
+                            <div className="card-back bg-white text-gray-800 text-lg font-medium text-center p-4 rounded-xl border-2 border-purple-300 shadow-xl">
+                                {flashcardsData[current].back}
+                            </div>
+                        </div>
+                    </div>
+                    <div className="mt-8 flex space-x-4">
+                        <button onClick={() => setIsFlipped(!isFlipped)} className="px-6 py-2 bg-gray-200 rounded-full hover:bg-gray-300 font-medium">
+                            Flip Card
+                        </button>
+                        <button onClick={nextCard} className="px-6 py-2 bg-purple-600 text-white rounded-full hover:bg-purple-700 font-medium shadow-md">
+                            Next Card <i className="fas fa-arrow-right ml-2"></i>
+                        </button>
+                    </div>
+                    <p className="mt-4 text-gray-400 text-sm">Card {current + 1} of {flashcardsData.length}</p>
+                </div>
+            );
+        };
+
+        // 7, 8, 9. Quiz Component
+        const Quiz = ({ level, questions }) => {
+            const [answers, setAnswers] = useState({});
+            const [showHint, setShowHint] = useState({});
+
+            const handleAnswer = (qIdx, optIdx) => {
+                setAnswers({ ...answers, [qIdx]: optIdx });
+            };
+
+            const toggleHint = (qIdx) => {
+                setShowHint({ ...showHint, [qIdx]: !showHint[qIdx] });
+            };
+
+            const score = Object.keys(answers).reduce((acc, key) => {
+                return acc + (answers[key] === questions[key].a ? 1 : 0);
+            }, 0);
+
+            return (
+                <div className="bg-white p-8 rounded-2xl shadow-sm fade-in">
+                    <SectionTitle title={`Quiz: ${level} Level`} subtitle={`Test your knowledge - Score: ${score}/${questions.length}`} />
+                    <div className="space-y-8 max-w-3xl mx-auto">
+                        {questions.map((q, idx) => (
+                            <div key={idx} className="border-b pb-6 last:border-0">
+                                <div className="flex justify-between items-start mb-3">
+                                    <h3 className="font-semibold text-lg text-gray-800"><span className="text-purple-500 mr-2">{idx + 1}.</span> {q.q}</h3>
+                                    <button onClick={() => toggleHint(idx)} className="text-yellow-600 text-sm hover:underline"><i className="far fa-lightbulb"></i> Hint</button>
+                                </div>
+                                {showHint[idx] && <div className="mb-3 text-sm bg-yellow-50 text-yellow-800 p-2 rounded">💡 {q.hint}</div>}
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    {q.options.map((opt, optIdx) => (
+                                        <button
+                                            key={optIdx}
+                                            onClick={() => handleAnswer(idx, optIdx)}
+                                            className={`py-2 px-4 rounded-lg text-left transition-colors border ${
+                                                answers[idx] === optIdx
+                                                    ? (optIdx === q.a ? 'bg-green-100 border-green-500 text-green-800' : 'bg-red-100 border-red-500 text-red-800')
+                                                    : 'hover:bg-gray-50 border-gray-200'
+                                            }`}
+                                        >
+                                            {opt}
+                                            {answers[idx] === optIdx && (optIdx === q.a ? <i className="fas fa-check float-right mt-1"></i> : <i className="fas fa-times float-right mt-1"></i>)}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            );
+        };
+
+        // 10. Checklist
+        const Checklist = () => {
+            return (
+                <div className="bg-white p-8 rounded-2xl shadow-sm fade-in">
+                    <SectionTitle title="Self-Evaluation" subtitle="Check off what you have mastered" />
+                    <div className="space-y-4 max-w-2xl mx-auto">
+                        {[
+                            "I can state the independence of horizontal and vertical motions.",
+                            "I can calculate the horizontal and vertical components of initial velocity.",
+                            "I can calculate the Time of Flight for a projectile.",
+                            "I can calculate the Range of a projectile.",
+                            "I can explain the 'Monkey and Hunter' experiment.",
+                            "I know that vertical acceleration is g and horizontal acceleration is 0."
+                        ].map((item, i) => (
+                            <label key={i} className="flex items-center space-x-3 p-4 border rounded-xl hover:bg-gray-50 cursor-pointer">
+                                <input type="checkbox" className="w-6 h-6 text-purple-600 rounded focus:ring-purple-500" />
+                                <span className="text-lg text-gray-700">{item}</span>
+                            </label>
+                        ))}
+                    </div>
+                    <div className="mt-8 p-6 bg-purple-50 rounded-xl text-center">
+                        <p className="text-purple-800 font-semibold">"What goes up must come down... but it travels forward while doing so!"</p>
+                        <p className="text-purple-600 text-sm mt-2">- Physics Wisdom</p>
+                    </div>
+                </div>
+            );
+        };
+
+        // Main App Component
+        const App = () => {
+            const [activeTab, setActiveTab] = useState('objectives');
+
+            const renderContent = () => {
+                switch(activeTab) {
+                    case 'objectives': return <Objectives />;
+                    case 'bigpicture': return <BigPicture />;
+                    case 'lab': return <ProjectileLab />;
+                    case 'hunter': return <MonkeyHunter />;
+                    case 'practice': return <GuidedPractice />;
+                    case 'flashcards': return <Flashcards />;
+                    case 'quiz_basic': return <Quiz level="Basic" questions={quizQuestions.basic} />;
+                    case 'quiz_inter': return <Quiz level="Intermediate" questions={quizQuestions.intermediate} />;
+                    case 'quiz_adv': return <Quiz level="Advanced" questions={quizQuestions.advanced} />;
+                    case 'checklist': return <Checklist />;
+                    default: return <Objectives />;
+                }
+            };
+
+            return (
+                <div className="min-h-screen pb-12">
+                    <header className="bg-white shadow-sm border-b sticky top-0 z-50">
+                        <div className="container mx-auto px-4 py-4 flex justify-between items-center">
+                            <h1 className="text-2xl font-bold text-purple-600"><i className="fas fa-atom mr-2"></i>Physics Coach</h1>
+                            <div className="text-sm text-gray-500 font-medium">Chapter 8: Projectile Motion</div>
+                        </div>
+                    </header>
+                    
+                    <main className="container mx-auto px-4 py-8 flex flex-col md:flex-row gap-8">
+                        {/* Sidebar Navigation */}
+                        <nav className="md:w-64 flex-shrink-0">
+                            <div className="sticky top-24">
+                                <p className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3 px-4">Start Here</p>
+                                <TabButton active={activeTab === 'objectives'} onClick={() => setActiveTab('objectives')} icon="fa-bullseye" label="Objectives" />
+                                <TabButton active={activeTab === 'bigpicture'} onClick={() => setActiveTab('bigpicture')} icon="fa-map" label="Big Picture" />
+                                
+                                <p className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3 px-4 mt-6">Interactive Tools</p>
+                                <TabButton active={activeTab === 'lab'} onClick={() => setActiveTab('lab')} icon="fa-rocket" label="Projectile Lab" />
+                                <TabButton active={activeTab === 'hunter'} onClick={() => setActiveTab('hunter')} icon="fa-crosshairs" label="Monkey & Hunter" />
+                                <TabButton active={activeTab === 'practice'} onClick={() => setActiveTab('practice')} icon="fa-chalkboard-teacher" label="Guided Practice" />
+
+                                <p className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3 px-4 mt-6">Review</p>
+                                <TabButton active={activeTab === 'flashcards'} onClick={() => setActiveTab('flashcards')} icon="fa-clone" label="Flashcards" />
+                                <TabButton active={activeTab === 'quiz_basic'} onClick={() => setActiveTab('quiz_basic')} icon="fa-star-half-alt" label="Quiz: Basic" />
+                                <TabButton active={activeTab === 'quiz_inter'} onClick={() => setActiveTab('quiz_inter')} icon="fa-star" label="Quiz: Level 2" />
+                                <TabButton active={activeTab === 'quiz_adv'} onClick={() => setActiveTab('quiz_adv')} icon="fa-medal" label="Quiz: Advanced" />
+                                <TabButton active={activeTab === 'checklist'} onClick={() => setActiveTab('checklist')} icon="fa-check-double" label="Checklist" />
+                            </div>
+                        </nav>
+
+                        {/* Main Content Area */}
+                        <div className="flex-grow">
+                            {renderContent()}
+                        </div>
+                    </main>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
